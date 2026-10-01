@@ -1,0 +1,5 @@
+---
+alwaysApply: true
+---
+
+Read and follow `AGENTS.md`, then `.agent/README.md` and the relevant `.agent/rules/` and workflow. Those files are canonical; do not duplicate or override them here.

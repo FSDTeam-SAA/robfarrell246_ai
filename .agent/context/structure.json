@@ -1,0 +1,24 @@
+---
+title: Machine-readable structure policy
+purpose: Supply import and naming policy to repository checks.
+when_to_read: When updating architecture validation or adding top-level folders.
+last_updated: 2026-10-01
+---
+{
+  "required_paths": ["api/main.py", "src/core/config.py", "src/llm/base.py", "tests/unit/test_health.py", "AGENTS.md"],
+  "api_allowed_src": ["src.services", "src.core"],
+  "forbidden_api_src": ["src.rag", "src.agents", "src.llm", "src.chatbot"],
+  "lower_layers": ["src.rag", "src.agents", "src.chatbot", "src.llm", "src.core"],
+  "role_suffixes": ["_controller.py", "_schema.py", "_service.py", "_repository.py", "_tool.py", "_loader.py", "_retriever.py", "_provider.py"],
+  "folder_policies": {
+    "api/controllers": {"pattern": "_controller.py", "allowed_imports": ["api", "src.services", "src.core"]},
+    "api/schemas": {"pattern": "_schema.py", "allowed_imports": ["pydantic", "api"]},
+    "src/services": {"pattern": "_service.py", "allowed_imports": ["src.rag", "src.agents", "src.chatbot", "src.llm", "src.core", "src.repositories", "src.models"]},
+    "src/llm/providers": {"pattern": "_provider.py", "allowed_imports": ["src.llm", "src.core"]},
+    "src/rag/loaders": {"pattern": "_loader.py", "allowed_imports": ["src.core"]},
+    "src/rag/retrievers": {"pattern": "_retriever.py", "allowed_imports": ["src.llm", "src.core"]},
+    "src/agents/tools": {"pattern": "_tool.py", "allowed_imports": ["src.llm", "src.core"]},
+    "src/repositories": {"pattern": "_repository.py", "allowed_imports": ["src.core", "src.models"]},
+    "src/models": {"pattern": "_model.py", "allowed_imports": ["src.core"]}
+  }
+}
