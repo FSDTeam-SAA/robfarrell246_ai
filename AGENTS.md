@@ -6,24 +6,26 @@ Before writing code: (1) read this file and [.agent/README.md](.agent/README.md)
 
 ## Project Overview
 
-This is a reusable Python/FastAPI foundation for RAG, agent, and chatbot applications. It supplies boundaries and stubs, not business features.
+This is the **VisionItForMe AI microservice**: a stateless FastAPI service (no DB, no persistent storage, no credits) that the VisionItForMe backend calls for market analysis, fit scoring, concept generation, cost estimates, space plans, visualizations and report narratives. The backend owns users, auth, projects, storage, credits and usage logs. It is built on the reusable template structure below.
 
 ## Folder Map
 
-`api/` HTTP contracts/controllers; `src/core/` settings/errors/logging; `src/services/` use-case orchestration; `src/llm/` provider interface/factory; `src/prompts/` templates; `src/rag/` retrieval parts; `src/agents/` tools/graphs; `src/chatbot/` conversation concerns; `src/repositories/` persistence; `src/models/` domain data; `src/evaluation/` quality measurement; `tests/` verification; `configs/` committed non-secrets; `data/` ignored runtime data; `scripts/` checks; `docs/` human documentation; `.agent/` agent operating context. See the annotated [project map](.agent/context/project-map.md).
+`api/` HTTP contracts/controllers; `src/core/` settings/errors/logging/usage/pricing; `src/services/` use-case orchestration; `src/llm/` LLM + image provider interfaces/factory; `src/integrations/` geo/census providers and backend/presigned/callback clients; `src/analysis/` deterministic domain logic (scoring, costing, config); `src/prompts/` templates; `src/rag/` retrieval parts; `src/agents/` tools/graphs; `src/chatbot/` conversation concerns; `src/repositories/` persistence; `src/models/` domain data; `src/evaluation/` quality measurement; `tests/` verification; `configs/` committed non-secrets; `data/` ignored runtime data; `scripts/` checks; `docs/` human documentation; `.agent/` agent operating context. See the annotated [project map](.agent/context/project-map.md).
 
 ```text
 api/            HTTP only: controllers/, schemas/, middleware/
 src/core/       settings, logging, and shared errors
 src/services/   use-case orchestration boundary
-src/llm/        base interface, factory, providers/
-src/prompts/    system/, rag/, agent/ template files
+src/llm/        base interfaces (LLMProvider, ImageProvider), factory, providers/
+src/integrations/ base interfaces, factory, providers/ (geo, census), clients/ (backend, presigned, callback, http)
+src/analysis/   deterministic domain logic: config registry, scorers, calculators, filters
+src/prompts/    system/, rag/, agent/, analysis/ (versioned *.vN.jinja + manifest.yaml)
 src/rag/        loaders/, chunkers/, embeddings/, vectorstores/, retrievers/, rerankers/, pipelines/
 src/agents/     tools/, graphs/, planners/, base_agent.py
 src/chatbot/    conversation manager, memory/, guardrails/
-src/repositories/ persistence access; src/models/ domain/DB models
+src/repositories/ persistence access (unused: service is stateless); src/models/ domain models
 src/evaluation/ quality measurements; src/utils/ small helpers
-tests/          unit/, integration/, e2e/; configs/ committed non-secret configuration
+tests/          unit/, integration/, e2e/, fakes.py; configs/visionitforme/ versioned YAML defaults
 data/           raw/, processed/, vector_db/ (ignored); scripts/ checks and maintenance
 docs/           human guides; .agent/ rules, workflows, context, checklists, memory
 ```
@@ -35,8 +37,12 @@ docs/           human guides; .agent/ rules, workflows, context, checklists, mem
 | endpoint | `api/controllers/` | `*_controller.py` | `search_controller.py` |
 | request/response model | `api/schemas/` | `*_schema.py` | `search_schema.py` |
 | business workflow | `src/services/` | `*_service.py` | `search_service.py` |
-| LLM provider | `src/llm/providers/` | `*_provider.py` | `openai_provider.py` |
-| prompt | `src/prompts/{area}/` | `.jinja` | `rag/answer.jinja` |
+| LLM / image provider | `src/llm/providers/` | `*_provider.py` | `anthropic_provider.py` |
+| geo/POI/routing/demographics provider | `src/integrations/providers/` | `*_provider.py` | `google_places_provider.py` |
+| backend/presigned/callback HTTP client | `src/integrations/clients/` | `*_client.py` | `backend_client.py` |
+| deterministic domain logic | `src/analysis/` | role suffix | `fit_scorer.py` |
+| domain default (taxonomy, weights, costs) | `configs/visionitforme/` | `*.yaml` | `cost_table.yaml` |
+| prompt | `src/prompts/{area}/` | `.vN.jinja` | `analysis/market_summary.v1.jinja` |
 | document loader | `src/rag/loaders/` | `*_loader.py` | `pdf_loader.py` |
 | chunking strategy | `src/rag/chunkers/` | `*_chunker.py` | `token_chunker.py` |
 | embedding model | `src/rag/embeddings/` | `*_provider.py` | `openai_embedding_provider.py` |
@@ -49,7 +55,7 @@ docs/           human guides; .agent/ rules, workflows, context, checklists, mem
 
 ## Layering & Import Rules
 
-`api/controllers → src/services → src/(rag | agents | chatbot) → src/(llm | core)`. Lower layers never import higher layers. `api/` may import only `api/*`, `src/services`, and `src/core`; `from src.rag...` in a controller is forbidden. See [.agent/rules/01-architecture.md](.agent/rules/01-architecture.md) and [04-imports.md](.agent/rules/04-imports.md).
+`api/controllers → src/services → src/(analysis | integrations | llm | rag) → src/(models | utils | core)`. Lower layers never import higher layers; `src/analysis`, `src/integrations` and `src/llm` never import each other. `api/` may import only `api/*`, `src/services`, and `src/core`. The per-folder allowlist lives in `.agent/context/structure.json`. See [.agent/rules/01-architecture.md](.agent/rules/01-architecture.md) and [04-imports.md](.agent/rules/04-imports.md).
 
 ## Naming Conventions
 

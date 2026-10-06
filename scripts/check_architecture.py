@@ -34,23 +34,22 @@ def imported_modules(path: Path) -> list[str]:
 def main() -> int:
     """Print all architecture violations and return a non-zero status on failure."""
     policy = load_policy()
-    forbidden_api = tuple(policy["forbidden_api_src"])
+    allowed_by_folder: dict[str, list[str]] = policy["allowed_src_imports"]  # type: ignore[assignment]
     errors: list[str] = []
     for path in ROOT.rglob("*.py"):
         if any(part in {".venv", "__pycache__"} for part in path.parts):
             continue
         relative = path.relative_to(ROOT).as_posix()
         modules = imported_modules(path)
-        if relative.startswith("api/"):
+        folder = next((f for f in allowed_by_folder if relative.startswith(f)), None)
+        if folder is not None:
+            allowed = tuple(allowed_by_folder[folder])
             for module in modules:
-                if module.startswith(forbidden_api):
-                    errors.append(f"{relative}: API imports forbidden lower component {module}")
-        if relative.startswith(
-            ("src/rag/", "src/agents/", "src/chatbot/", "src/llm/", "src/core/")
-        ):
-            for module in modules:
-                if module == "api" or module.startswith(("api.", "src.services")):
-                    errors.append(f"{relative}: lower layer imports higher layer {module}")
+                if module == "api" or module.startswith("api."):
+                    if not folder.startswith("api/"):
+                        errors.append(f"{relative}: lower layer imports API module {module}")
+                elif module.startswith("src.") and not module.startswith(allowed):
+                    errors.append(f"{relative}: forbidden import {module} (allowed: {allowed})")
         if relative != "src/core/config.py" and re.search(
             r"\bos\.getenv\s*\(", path.read_text(encoding="utf-8")
         ):

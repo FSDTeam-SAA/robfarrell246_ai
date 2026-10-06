@@ -1,0 +1,101 @@
+"""Verify the Vertex image adapter (google-genai client mocked)."""
+
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from google.genai import errors as genai_errors
+
+from src.core.config import PROJECT_ROOT
+from src.core.exceptions import LLMProviderError
+from src.core.pricing import load_pricing
+from src.core.usage_collector import usage_scope
+from src.llm.base import ImageEditRequest
+from src.llm.providers.vertex_image_provider import VertexImageProvider
+from src.models.image_model import ImageBlob
+from tests.fakes import PNG_BYTES
+
+PRICING = load_pricing(PROJECT_ROOT / "configs" / "visionitforme" / "provider_pricing.yaml")
+
+
+def image_response() -> SimpleNamespace:
+    part = SimpleNamespace(inline_data=SimpleNamespace(data=b"render", mime_type="image/png"))
+    return SimpleNamespace(
+        candidates=[SimpleNamespace(content=SimpleNamespace(parts=[part]))],
+        usage_metadata=SimpleNamespace(prompt_token_count=300, candidates_token_count=1290),
+    )
+
+
+class FakeModels:
+    def __init__(self, results: list[Any]) -> None:
+        self.results = results
+        self.calls: list[dict[str, Any]] = []
+
+    async def generate_content(self, **kwargs: Any) -> Any:
+        self.calls.append(kwargs)
+        result = self.results.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+
+def make_provider(results: list[Any]) -> tuple[VertexImageProvider, FakeModels]:
+    models = FakeModels(results)
+    provider = VertexImageProvider(
+        project="p",
+        location="us-central1",
+        credentials_path="",
+        model="test-image-model",
+        timeout_seconds=5,
+        pricing=PRICING,
+        client=SimpleNamespace(aio=SimpleNamespace(models=models)),
+    )
+    return provider, models
+
+
+def edit_request(variations: int) -> ImageEditRequest:
+    return ImageEditRequest(
+        operation="visualize",
+        source=ImageBlob(data=PNG_BYTES, mime_type="image/png"),
+        prompt="add coffee shop finishes",
+        variations=variations,
+    )
+
+
+@pytest.fixture(autouse=True)
+def no_backoff(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("src.utils.retry.backoff_delay", lambda *a, **k: 0)
+
+
+async def test_renders_each_variation_and_records_usage() -> None:
+    provider, models = make_provider([image_response(), image_response()])
+    with usage_scope() as usage:
+        result = await provider.edit_image(edit_request(2))
+    assert [img.data for img in result.images] == [b"render", b"render"]
+    assert models.calls[0]["model"] == "test-image-model"
+    assert models.calls[0]["config"].response_modalities == ["IMAGE"]
+    assert len(usage) == 2 and all(u.image_count == 1 for u in usage)
+    assert usage[0].est_cost_usd == pytest.approx(0.039)
+
+
+async def test_retries_server_errors_up_to_three_attempts() -> None:
+    server_error = genai_errors.ServerError(503, {"error": {"message": "busy"}})
+    provider, models = make_provider([server_error, server_error, image_response()])
+    result = await provider.edit_image(edit_request(1))
+    assert len(result.images) == 1 and len(models.calls) == 3
+
+
+async def test_gives_up_after_three_attempts() -> None:
+    server_error = genai_errors.ServerError(503, {"error": {"message": "busy"}})
+    provider, models = make_provider([server_error] * 3)
+    with pytest.raises(LLMProviderError):
+        await provider.edit_image(edit_request(1))
+    assert len(models.calls) == 3
+
+
+async def test_client_error_not_retried() -> None:
+    client_error = genai_errors.ClientError(400, {"error": {"message": "bad"}})
+    provider, models = make_provider([client_error])
+    with pytest.raises(LLMProviderError) as info:
+        await provider.edit_image(edit_request(1))
+    assert info.value.retryable is False and len(models.calls) == 1

@@ -1,18 +1,21 @@
-# AI Application Template
+# VisionItForMe AI Service
 
-A reusable Python 3.11+ scaffold for RAG, agent, and chatbot services. It keeps the HTTP, service, and AI integration layers deliberately separate.
+The stateless AI microservice behind VisionItForMe (retail commercial real estate). The backend calls it for market analysis, fit scores, concept generation, cost estimates, space plans, visualizations and report narratives. It has no database and no persistent storage. The backend owns users, projects, files, credits and usage logs.
 
 ## Quick start
 
 ```bash
-python -m venv .venv
-.venv\\Scripts\\activate
-pip install -e ".[dev]"
-copy .env.example .env
-uvicorn api.main:app --reload
-pytest
+uv sync --extra dev
+copy .env.example .env          # then fill in keys and secrets
+uv run uvicorn api.main:app --reload
+uv run pytest                   # all providers mocked; no live calls
 ```
 
-The health endpoint is `GET /api/v1/health`. Docker users can run `docker compose up --build`.
+- `GET /health` is unauthenticated. Every other route needs `X-Internal-Secret`.
+- `GET /v1/meta` returns `config_version`, `prompt_version` and the supported concepts.
+- OpenAPI docs are at `/docs` outside production.
+- The backend integration contract (paths, signing, payloads) is in [docs/BACKEND_CONTRACT.md](docs/BACKEND_CONTRACT.md).
+- To check real API keys once, run `uv run python scripts/live_smoke.py --yes`. It costs money and never runs in CI.
+- Docker: `docker compose up --build`.
 
 Read [AGENTS.md](AGENTS.md) before changing code. Architecture and conventions live in [docs/](docs/).

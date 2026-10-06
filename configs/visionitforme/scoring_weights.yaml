@@ -1,0 +1,7 @@
+# PLACEHOLDER fit-score weights (overridable per request via config_overrides.scoring_weights).
+# Weights are normalized by their sum, so they need not add up to exactly 100.
+demographic_match: 25
+competition: 20
+physical_fit: 20
+financial_fit: 20
+access_visibility: 15

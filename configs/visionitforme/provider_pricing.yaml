@@ -1,0 +1,28 @@
+# PLACEHOLDER pricing used only to estimate est_cost_usd in usage[] reports.
+# The backend owns real billing and credits. Verify against current provider price pages.
+version: "2026.10.0-placeholder"
+
+# USD per million tokens, keyed by the exact ANTHROPIC_MODEL value.
+# Cache write/read default to 1.25x / 0.1x of input when omitted.
+llm:
+  claude-opus-5-5: {input_per_mtok: 4.0, output_per_mtok: 20.0, cache_read_per_mtok: 0.20}
+  claude-sonnet-5-5: {input_per_mtok: 2.0, output_per_mtok: 10.0, cache_read_per_mtok: 0.20}
+  claude-haiku-4-5: {input_per_mtok: 1.0, output_per_mtok: 5.0}
+  claude-fable-5-1: {input_per_mtok: 10.0, output_per_mtok: 50.0, cache_read_per_mtok: 0.25}
+  default: {input_per_mtok: 4.0, output_per_mtok: 20.0}
+
+# USD per billable unit (one request, one route-matrix element, one image).
+units:
+  google_geocoding:
+    geocode: 0.005
+  google_places:
+    nearby_search: 0.032
+  google_routes:
+    route_matrix_element: 0.005
+  vertex_image:
+    image: 0.039
+  vertex_embedding:
+    embed: 0.0001
+  census:
+    geocode: 0.0
+    acs: 0.0

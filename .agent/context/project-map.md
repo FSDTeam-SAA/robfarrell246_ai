@@ -2,10 +2,20 @@
 title: Project map
 purpose: Describe every scaffold folder and a representative file.
 when_to_read: At session start and after structure changes.
-last_updated: 2026-10-01
+last_updated: 2026-10-06
 ---
 # Annotated Tree
 
-`api/` HTTP (`controllers/chat_controller.py`, `schemas/chat_schema.py`, `middleware/`); `src/core/` shared platform (`config.py`); `src/services/` use cases (`rag_service.py`); `src/llm/` interfaces/providers (`base.py`); `src/prompts/` templates; `src/rag/{loaders,chunkers,embeddings,vectorstores,retrievers,rerankers,pipelines}` retrieval pieces; `src/agents/{tools,graphs,planners}` agent behavior; `src/chatbot/{memory,guardrails}` conversations; `src/{repositories,models,evaluation,utils}` support.
+`api/` HTTP only: `controllers/` (`health_controller.py`, `meta_controller.py`), `schemas/` (`common_schema.py` envelope, `project_schema.py`), `middleware/internal_auth_middleware.py` (X-Internal-Secret), `exception_handlers.py` (AppError → HTTP), `dependencies.py` (services from `app.state.runtime`).
 
-`tests/{unit,integration,e2e}` verifies scope; `configs/` holds non-secret assets; ignored `data/{raw,processed,vector_db}` holds runtime material; `scripts/` validates repository rules; `docs/` guides humans; `.agent/` guides coding agents. Each folder README specifies exclusions.
+`src/core/` settings (`config.py`, the only env reader), errors (`exceptions.py`, each with `code`/`retryable`), logging with request_id and secret redaction (`logger.py`), per-request usage records (`usage_collector.py`), cost estimates from `configs/visionitforme/provider_pricing.yaml` (`pricing.py`).
+
+`src/services/` use cases: `runtime_service.py` (process-wide providers/clients/config), `execution_service.py` (common envelope, in-flight dedupe by request_id), `project_service.py` (inline project or backend fetch), `health_service.py`, `meta_service.py`.
+
+`src/llm/` `base.py` (LLMProvider, ImageProvider), `providers/anthropic_provider.py` (Claude, `output_config.format` JSON schema, prompt caching), `providers/vertex_image_provider.py` (google-genai, vertexai=True), `prompt_loader.py`, `structured_output.py` (Pydantic validation + one retry), `factory.py`.
+
+`src/integrations/` `base.py` (Geocoding/POI/Routing/Demographics providers), `providers/` (Google Geocoding, Places New, Routes, Census), `clients/` (`http_client.py`, `backend_client.py`, `presigned_url_client.py`, `callback_client.py`), `factory.py`.
+
+`src/analysis/` deterministic domain logic; `config_registry.py` loads YAML defaults and applies `config_overrides`. `src/models/` domain models (`project_model.py`, `geo_model.py`, `domain_config_model.py`, `envelope_model.py`). `src/utils/` TTL cache, in-flight registry, retry, HMAC signing, URL guard, dict merge. `src/rag/embeddings/` EmbeddingProvider scaffold (Vertex). `src/prompts/analysis/` versioned templates + `manifest.yaml` (prompt_version).
+
+`configs/visionitforme/` PLACEHOLDER YAML: `manifest.yaml` (config_version), `concepts.yaml`, `scoring_weights.yaml`, `provider_pricing.yaml`. `tests/` uses `tests/fakes.py` and `respx`; no live calls. `scripts/live_smoke.py` is manual only. `src/{agents,chatbot,repositories,evaluation}` are unused template folders kept for the structure check.

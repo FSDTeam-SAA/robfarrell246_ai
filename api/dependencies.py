@@ -1,26 +1,22 @@
 """FastAPI dependency providers; only API, services, and core imports belong here."""
 
-from src.services.agent_service import AgentService
-from src.services.chat_service import ChatService
-from src.services.ingestion_service import IngestionService
-from src.services.rag_service import RagService
+from fastapi import Request
+
+from src.services.health_service import HealthService
+from src.services.meta_service import MetaService
+from src.services.runtime_service import RuntimeService
 
 
-def get_chat_service() -> ChatService:
-    """Provide the chat service."""
-    return ChatService()
+def get_runtime(request: Request) -> RuntimeService:
+    """Return the process-wide runtime created at startup."""
+    return request.app.state.runtime
 
 
-def get_rag_service() -> RagService:
-    """Provide the RAG service."""
-    return RagService()
+def get_health_service(request: Request) -> HealthService:
+    """Provide the health service."""
+    return HealthService(get_runtime(request))
 
 
-def get_agent_service() -> AgentService:
-    """Provide the agent service."""
-    return AgentService()
-
-
-def get_ingestion_service() -> IngestionService:
-    """Provide the ingestion service."""
-    return IngestionService()
+def get_meta_service(request: Request) -> MetaService:
+    """Provide the meta service."""
+    return MetaService(get_runtime(request))

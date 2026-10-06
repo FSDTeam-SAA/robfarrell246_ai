@@ -1,0 +1,325 @@
+# PLACEHOLDER tenant concept taxonomy. Every number here is an unvalidated seed value
+# for development; the backend sends admin-edited versions through config_overrides.
+# google_place_types must be valid Places API (New) types.
+# benchmarks: est_sales_psf (annual $/sf), target_occupancy_cost_ratio (rent+NNN / sales),
+# competition_saturation (weighted competitor count at which the competition score hits 0).
+concepts:
+  - id: coffee_shop
+    name: Coffee Shop
+    category: food_beverage
+    google_place_types: [coffee_shop, cafe]
+    min_sqft: 800
+    max_sqft: 2500
+    min_ceiling_ft: 10
+    requirements: {grease_trap: false, hood: false, heavy_plumbing: true, min_amps: 200, parking_per_1000sf: 8}
+    target_demographics:
+      median_household_income: {min: 55000, max: 150000}
+      median_age: {min: 22, max: 45}
+      min_population: 2500
+    benchmarks: {est_sales_psf: 450, target_occupancy_cost_ratio: 0.10, competition_saturation: 12}
+    cost_profile_id: food_light
+    zone_template_id: cafe
+
+  - id: quick_service_restaurant
+    name: Quick-Service Restaurant
+    category: food_beverage
+    google_place_types: [fast_food_restaurant, hamburger_restaurant]
+    min_sqft: 1800
+    max_sqft: 3500
+    min_ceiling_ft: 10
+    requirements: {grease_trap: true, hood: true, heavy_plumbing: true, min_amps: 400, parking_per_1000sf: 10, drive_thru: true}
+    target_demographics:
+      median_household_income: {min: 35000, max: 110000}
+      median_age: {min: 20, max: 50}
+      min_population: 3000
+    benchmarks: {est_sales_psf: 600, target_occupancy_cost_ratio: 0.08, competition_saturation: 15}
+    cost_profile_id: restaurant_heavy
+    zone_template_id: restaurant_qsr
+
+  - id: fast_casual_restaurant
+    name: Fast-Casual Restaurant
+    category: food_beverage
+    google_place_types: [sandwich_shop, mexican_restaurant, mediterranean_restaurant]
+    min_sqft: 2000
+    max_sqft: 3500
+    min_ceiling_ft: 10
+    requirements: {grease_trap: true, hood: true, heavy_plumbing: true, min_amps: 400, parking_per_1000sf: 10}
+    target_demographics:
+      median_household_income: {min: 55000, max: 160000}
+      median_age: {min: 22, max: 50}
+      min_population: 3000
+    benchmarks: {est_sales_psf: 550, target_occupancy_cost_ratio: 0.09, competition_saturation: 15}
+    cost_profile_id: restaurant_heavy
+    zone_template_id: restaurant_fast_casual
+
+  - id: full_service_restaurant
+    name: Full-Service Restaurant
+    category: food_beverage
+    google_place_types: [american_restaurant, restaurant]
+    min_sqft: 3500
+    max_sqft: 8000
+    min_ceiling_ft: 11
+    requirements: {grease_trap: true, hood: true, heavy_plumbing: true, min_amps: 600, parking_per_1000sf: 12}
+    target_demographics:
+      median_household_income: {min: 60000, max: 200000}
+      median_age: {min: 28, max: 65}
+      min_population: 4000
+    benchmarks: {est_sales_psf: 450, target_occupancy_cost_ratio: 0.08, competition_saturation: 20}
+    cost_profile_id: restaurant_heavy
+    zone_template_id: restaurant_full_service
+
+  - id: pizza_restaurant
+    name: Pizza Restaurant
+    category: food_beverage
+    google_place_types: [pizza_restaurant]
+    min_sqft: 1200
+    max_sqft: 3000
+    min_ceiling_ft: 10
+    requirements: {grease_trap: true, hood: true, heavy_plumbing: true, min_amps: 400, parking_per_1000sf: 8}
+    target_demographics:
+      median_household_income: {min: 40000, max: 140000}
+      median_age: {min: 25, max: 55}
+      min_population: 3000
+    benchmarks: {est_sales_psf: 400, target_occupancy_cost_ratio: 0.09, competition_saturation: 10}
+    cost_profile_id: restaurant_heavy
+    zone_template_id: restaurant_qsr
+
+  - id: bakery_dessert
+    name: Bakery & Dessert Shop
+    category: food_beverage
+    google_place_types: [bakery, ice_cream_shop, dessert_shop]
+    min_sqft: 900
+    max_sqft: 2500
+    min_ceiling_ft: 10
+    requirements: {grease_trap: true, hood: false, heavy_plumbing: true, min_amps: 300, parking_per_1000sf: 6}
+    target_demographics:
+      median_household_income: {min: 55000, max: 175000}
+      median_age: {min: 25, max: 55}
+      min_population: 2500
+    benchmarks: {est_sales_psf: 380, target_occupancy_cost_ratio: 0.10, competition_saturation: 10}
+    cost_profile_id: food_light
+    zone_template_id: cafe
+
+  - id: bar_brewpub
+    name: Bar / Brewpub
+    category: food_beverage
+    google_place_types: [bar, pub]
+    min_sqft: 2500
+    max_sqft: 7000
+    min_ceiling_ft: 12
+    requirements: {grease_trap: true, hood: true, heavy_plumbing: true, min_amps: 600, parking_per_1000sf: 12}
+    target_demographics:
+      median_household_income: {min: 50000, max: 175000}
+      median_age: {min: 23, max: 45}
+      min_population: 4000
+    benchmarks: {est_sales_psf: 400, target_occupancy_cost_ratio: 0.09, competition_saturation: 12}
+    cost_profile_id: restaurant_heavy
+    zone_template_id: bar
+
+  - id: fitness_studio
+    name: Fitness Studio
+    category: health_wellness
+    google_place_types: [fitness_center, gym, yoga_studio]
+    min_sqft: 1500
+    max_sqft: 5000
+    min_ceiling_ft: 12
+    requirements: {grease_trap: false, hood: false, heavy_plumbing: false, min_amps: 200, parking_per_1000sf: 6}
+    target_demographics:
+      median_household_income: {min: 65000, max: 200000}
+      median_age: {min: 25, max: 50}
+      min_population: 3000
+    benchmarks: {est_sales_psf: 150, target_occupancy_cost_ratio: 0.18, competition_saturation: 10}
+    cost_profile_id: fitness
+    zone_template_id: fitness_studio
+
+  - id: hair_salon
+    name: Hair Salon / Barber
+    category: personal_services
+    google_place_types: [hair_salon, barber_shop, hair_care]
+    min_sqft: 800
+    max_sqft: 2500
+    min_ceiling_ft: 9
+    requirements: {grease_trap: false, hood: false, heavy_plumbing: true, min_amps: 200, parking_per_1000sf: 5}
+    target_demographics:
+      median_household_income: {min: 40000, max: 175000}
+      median_age: {min: 20, max: 65}
+      min_population: 2000
+    benchmarks: {est_sales_psf: 250, target_occupancy_cost_ratio: 0.12, competition_saturation: 15}
+    cost_profile_id: personal_service_wet
+    zone_template_id: salon
+
+  - id: nail_salon
+    name: Nail Salon
+    category: personal_services
+    google_place_types: [nail_salon]
+    min_sqft: 900
+    max_sqft: 2000
+    min_ceiling_ft: 9
+    requirements: {grease_trap: false, hood: false, heavy_plumbing: true, min_amps: 200, parking_per_1000sf: 5}
+    target_demographics:
+      median_household_income: {min: 45000, max: 175000}
+      median_age: {min: 20, max: 60}
+      min_population: 2000
+    benchmarks: {est_sales_psf: 250, target_occupancy_cost_ratio: 0.12, competition_saturation: 10}
+    cost_profile_id: personal_service_wet
+    zone_template_id: salon
+
+  - id: day_spa_massage
+    name: Day Spa / Massage
+    category: health_wellness
+    google_place_types: [spa, massage]
+    min_sqft: 1500
+    max_sqft: 4000
+    min_ceiling_ft: 9
+    requirements: {grease_trap: false, hood: false, heavy_plumbing: true, min_amps: 200, parking_per_1000sf: 5}
+    target_demographics:
+      median_household_income: {min: 70000, max: 250000}
+      median_age: {min: 28, max: 65}
+      min_population: 2500
+    benchmarks: {est_sales_psf: 200, target_occupancy_cost_ratio: 0.14, competition_saturation: 8}
+    cost_profile_id: personal_service_wet
+    zone_template_id: spa
+
+  - id: medical_clinic
+    name: Medical Clinic / Urgent Care
+    category: medical
+    google_place_types: [doctor]
+    min_sqft: 2500
+    max_sqft: 6000
+    min_ceiling_ft: 9
+    requirements: {grease_trap: false, hood: false, heavy_plumbing: true, min_amps: 400, parking_per_1000sf: 6}
+    target_demographics:
+      median_household_income: {min: 40000, max: 200000}
+      median_age: {min: 30, max: 70}
+      min_population: 4000
+    benchmarks: {est_sales_psf: 350, target_occupancy_cost_ratio: 0.10, competition_saturation: 12}
+    cost_profile_id: medical
+    zone_template_id: medical_clinic
+
+  - id: dental_office
+    name: Dental Office
+    category: medical
+    google_place_types: [dentist, dental_clinic]
+    min_sqft: 1800
+    max_sqft: 4000
+    min_ceiling_ft: 9
+    requirements: {grease_trap: false, hood: false, heavy_plumbing: true, min_amps: 400, parking_per_1000sf: 5}
+    target_demographics:
+      median_household_income: {min: 55000, max: 225000}
+      median_age: {min: 28, max: 70}
+      min_population: 3000
+    benchmarks: {est_sales_psf: 400, target_occupancy_cost_ratio: 0.09, competition_saturation: 10}
+    cost_profile_id: medical
+    zone_template_id: dental_office
+
+  - id: physical_therapy_chiro
+    name: Physical Therapy / Chiropractic
+    category: medical
+    google_place_types: [physiotherapist, chiropractor]
+    min_sqft: 1500
+    max_sqft: 4000
+    min_ceiling_ft: 9
+    requirements: {grease_trap: false, hood: false, heavy_plumbing: false, min_amps: 200, parking_per_1000sf: 5}
+    target_demographics:
+      median_household_income: {min: 50000, max: 200000}
+      median_age: {min: 30, max: 70}
+      min_population: 3000
+    benchmarks: {est_sales_psf: 250, target_occupancy_cost_ratio: 0.11, competition_saturation: 8}
+    cost_profile_id: medical
+    zone_template_id: medical_clinic
+
+  - id: veterinary_clinic
+    name: Veterinary Clinic
+    category: pet
+    google_place_types: [veterinary_care]
+    min_sqft: 2500
+    max_sqft: 5000
+    min_ceiling_ft: 9
+    requirements: {grease_trap: false, hood: false, heavy_plumbing: true, min_amps: 400, parking_per_1000sf: 5}
+    target_demographics:
+      median_household_income: {min: 60000, max: 225000}
+      median_age: {min: 30, max: 60}
+      min_population: 3500
+    benchmarks: {est_sales_psf: 300, target_occupancy_cost_ratio: 0.10, competition_saturation: 6}
+    cost_profile_id: medical
+    zone_template_id: veterinary_clinic
+
+  - id: pet_store_grooming
+    name: Pet Store & Grooming
+    category: pet
+    google_place_types: [pet_store]
+    min_sqft: 1500
+    max_sqft: 5000
+    min_ceiling_ft: 10
+    requirements: {grease_trap: false, hood: false, heavy_plumbing: true, min_amps: 200, parking_per_1000sf: 5}
+    target_demographics:
+      median_household_income: {min: 55000, max: 200000}
+      median_age: {min: 28, max: 60}
+      min_population: 3000
+    benchmarks: {est_sales_psf: 250, target_occupancy_cost_ratio: 0.11, competition_saturation: 6}
+    cost_profile_id: retail_light
+    zone_template_id: retail_general
+
+  - id: pharmacy
+    name: Independent Pharmacy
+    category: retail
+    google_place_types: [pharmacy, drugstore]
+    min_sqft: 1500
+    max_sqft: 5000
+    min_ceiling_ft: 10
+    requirements: {grease_trap: false, hood: false, heavy_plumbing: false, min_amps: 200, parking_per_1000sf: 5, drive_thru: true}
+    target_demographics:
+      median_household_income: {min: 35000, max: 175000}
+      median_age: {min: 35, max: 75}
+      min_population: 4000
+    benchmarks: {est_sales_psf: 600, target_occupancy_cost_ratio: 0.06, competition_saturation: 6}
+    cost_profile_id: retail_light
+    zone_template_id: pharmacy
+
+  - id: convenience_store
+    name: Convenience Store
+    category: retail
+    google_place_types: [convenience_store]
+    min_sqft: 1500
+    max_sqft: 4000
+    min_ceiling_ft: 10
+    requirements: {grease_trap: false, hood: false, heavy_plumbing: false, min_amps: 400, parking_per_1000sf: 6}
+    target_demographics:
+      median_household_income: {min: 25000, max: 120000}
+      median_age: {min: 18, max: 65}
+      min_population: 3000
+    benchmarks: {est_sales_psf: 500, target_occupancy_cost_ratio: 0.07, competition_saturation: 8}
+    cost_profile_id: retail_light
+    zone_template_id: retail_general
+
+  - id: apparel_boutique
+    name: Apparel Boutique
+    category: retail
+    google_place_types: [clothing_store, shoe_store]
+    min_sqft: 1000
+    max_sqft: 4000
+    min_ceiling_ft: 10
+    requirements: {grease_trap: false, hood: false, heavy_plumbing: false, min_amps: 100, parking_per_1000sf: 4}
+    target_demographics:
+      median_household_income: {min: 65000, max: 250000}
+      median_age: {min: 20, max: 55}
+      min_population: 3000
+    benchmarks: {est_sales_psf: 300, target_occupancy_cost_ratio: 0.12, competition_saturation: 15}
+    cost_profile_id: retail_light
+    zone_template_id: retail_general
+
+  - id: laundromat
+    name: Laundromat
+    category: personal_services
+    google_place_types: [laundry]
+    min_sqft: 2000
+    max_sqft: 5000
+    min_ceiling_ft: 10
+    requirements: {grease_trap: false, hood: false, heavy_plumbing: true, min_amps: 600, parking_per_1000sf: 5}
+    target_demographics:
+      median_household_income: {min: 20000, max: 80000}
+      median_age: {min: 18, max: 55}
+      min_population: 4000
+    benchmarks: {est_sales_psf: 120, target_occupancy_cost_ratio: 0.18, competition_saturation: 5}
+    cost_profile_id: personal_service_wet
+    zone_template_id: laundromat
