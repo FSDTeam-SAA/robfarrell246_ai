@@ -15,7 +15,7 @@ uv run pytest                   # all providers mocked; no live calls
 - `GET /v1/meta` returns `config_version`, `prompt_version` and the supported concepts.
 - OpenAPI docs are at `/docs` outside production.
 - The backend integration contract (paths, signing, payloads) is in [docs/BACKEND_CONTRACT.md](docs/BACKEND_CONTRACT.md).
-- To check real API keys once, run `uv run python scripts/live_smoke.py --yes`. It costs money and never runs in CI.
+- To validate real provider keys, run `uv run python scripts/live_smoke.py --yes`; add `--with-image` to make one billable image-edit call. It costs money and never runs in CI.
 - Docker: `docker compose up --build`.
 
 Read [AGENTS.md](AGENTS.md) before changing code. Architecture and conventions live in [docs/](docs/).

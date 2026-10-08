@@ -85,3 +85,12 @@ class ConfigOverridesSchema(BaseModel):
     concepts: list[dict[str, object]] | None = Field(
         default=None, description="Concept definitions to add or merge by id"
     )
+    cost_profiles: dict[str, dict[str, float]] | None = Field(
+        default=None, description="Per-request cost profile overrides"
+    )
+    condition_multipliers: dict[str, float] | None = Field(
+        default=None, description="Per-request condition multiplier overrides"
+    )
+    zone_templates: dict[str, list[dict[str, object]]] | None = Field(
+        default=None, description="Per-request zone-template overrides"
+    )

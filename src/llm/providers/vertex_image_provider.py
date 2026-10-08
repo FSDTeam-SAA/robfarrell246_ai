@@ -64,7 +64,8 @@ class VertexImageProvider(ImageProvider):
     @property
     def is_configured(self) -> bool:
         return bool(self._model) and (
-            self._client is not None or bool(self._project and self._location)
+            self._client is not None
+            or bool(self._project and self._location and self._credentials_path)
         )
 
     def _get_client(self) -> Any:

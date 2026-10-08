@@ -45,9 +45,7 @@ def make_response(text: str, stop_reason: str = "end_turn") -> SimpleNamespace:
     )
 
 
-def make_provider(
-    result: Any, model: str = "claude-opus-5-5"
-) -> tuple[AnthropicProvider, FakeMessages]:
+def make_provider(result: Any, model: str = "test-model") -> tuple[AnthropicProvider, FakeMessages]:
     messages = FakeMessages(result)
     provider = AnthropicProvider(
         api_key="",
@@ -79,7 +77,7 @@ async def test_request_shape_caching_and_usage() -> None:
         response = await provider.generate_json(make_request([image]))
     assert response.data == {"summary": "ok"}
     kwargs = messages.kwargs
-    assert kwargs["model"] == "claude-opus-5-5"
+    assert kwargs["model"] == "test-model"
     assert "temperature" not in kwargs
     assert kwargs["system"][-1]["cache_control"] == {"type": "ephemeral"}
     assert "cache_control" not in kwargs["system"][0]

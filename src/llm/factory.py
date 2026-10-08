@@ -25,7 +25,7 @@ def build_image_provider(settings: Settings, pricing: PricingTable) -> ImageProv
     return VertexImageProvider(
         project=settings.google_cloud_project,
         location=settings.google_cloud_location,
-        credentials_path=settings.google_application_credentials,
+        credentials_path=settings.materialize_vertex_credentials(),
         model=settings.vertex_image_model,
         timeout_seconds=settings.vertex_timeout_seconds,
         pricing=pricing,

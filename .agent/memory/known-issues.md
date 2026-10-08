@@ -11,3 +11,4 @@ last_updated: 2026-10-06
 - In-memory state (in-flight requests, TTL caches, job status) is per process and lost on restart; run one replica per job set or accept duplicate work across replicas.
 - `anthropic` 1.x depends on `httpx2`; our own HTTP code uses `httpx` (respx mocks it). Do not pass `httpx` objects into the Anthropic SDK.
 - Starlette's TestClient emits a deprecation warning about `httpx`; harmless.
+- Real provider smoke checks still require approved production keys, service-account permissions, enabled APIs, and the backend callback endpoint. The code path is verified with fakes only until those are available.

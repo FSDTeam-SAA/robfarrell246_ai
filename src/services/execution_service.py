@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from src.core.exceptions import AppError
+from src.core.exceptions import AppError, ProviderNotConfiguredError
 from src.core.logger import bind_request_id, get_logger
 from src.core.usage_collector import usage_scope
 from src.models.domain_config_model import ConfigOverrides, ResolvedConfig
@@ -77,6 +77,8 @@ class ExecutionService:
                 context = ModuleContext(request_id=request_id, module=module, config=resolved)
                 results = await work(context)
                 errors = context.errors
+            except ProviderNotConfiguredError:
+                raise
             except AppError as exc:
                 errors = [error_info(exc, exc.module or module)]
             except Exception:  # noqa: BLE001 - last-resort envelope for unexpected failures

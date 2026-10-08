@@ -1,0 +1,138 @@
+"""Typed deterministic and narrative outputs for the VisionItForMe analysis modules."""
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from src.models.geo_model import DemographicsResult, GeoPoint, PlaceResult, RouteResult
+
+
+class MarketSnapshot(BaseModel):
+    """Normalized market facts; every market narrative is grounded exclusively in this model."""
+
+    location: GeoPoint
+    formatted_address: str
+    demographics: DemographicsResult | None = None
+    competitors: list[PlaceResult] = Field(default_factory=list)
+    routes: list[RouteResult] = Field(default_factory=list)
+    competitor_counts_by_radius: dict[str, int] = Field(default_factory=dict)
+    summary: str | None = None
+
+
+class FitScoreResult(BaseModel):
+    """Deterministic weighted fit score and its documented components."""
+
+    concept_id: str
+    overall_score: float = Field(ge=0, le=100)
+    subscores: dict[str, float]
+    normalized_weights: dict[str, float]
+    formula_version: str = "fit-score.v1"
+    strengths: list[str] = Field(default_factory=list)
+    weaknesses: list[str] = Field(default_factory=list)
+    risks: list[str] = Field(default_factory=list)
+    reasons: list[str] = Field(default_factory=list)
+
+
+class ConceptRecommendation(BaseModel):
+    """One deterministically selected concept plus an optional explanatory rationale."""
+
+    concept_id: str
+    name: str
+    score: float = Field(ge=0, le=100)
+    fit: FitScoreResult
+    rationale: str | None = None
+
+
+class CostEstimateResult(BaseModel):
+    """Formula-based tenant-improvement estimate after explicit credits."""
+
+    concept_id: str
+    low_usd: float = Field(ge=0)
+    high_usd: float = Field(ge=0)
+    base_low_usd: float = Field(ge=0)
+    base_high_usd: float = Field(ge=0)
+    credits_usd: float = Field(ge=0)
+    condition_multiplier: float = Field(gt=0)
+    drivers: list[str] = Field(default_factory=list)
+
+
+class ZoneAllocation(BaseModel):
+    """Treemap-ready space allocation for a single named zone."""
+
+    id: str
+    label: str
+    sqft: float = Field(ge=0)
+    ratio: float = Field(gt=0, le=1)
+
+
+class SpacePlanResult(BaseModel):
+    """Zone plan plus explicitly low-confidence optional floor-plan observations."""
+
+    concept_id: str
+    template_id: str
+    total_sqft: float = Field(gt=0)
+    zones: list[ZoneAllocation]
+    workflow_notes: list[str] = Field(default_factory=list)
+    floor_plan_notes: list[str] = Field(default_factory=list)
+    floor_plan_confidence: Literal["not_requested", "low"] = "not_requested"
+
+
+class ReportNarrative(BaseModel):
+    """Structured narrative sections whose numeric references must be source-validated."""
+
+    executive_summary: str
+    market: str
+    fit: str
+    cost: str
+    space_plan: str
+    risks: str
+
+
+class VisualizationResult(BaseModel):
+    """Async visualization output, including the required concept label."""
+
+    label: Literal["AI concept visualization"] = "AI concept visualization"
+    images_base64: list[str] = Field(default_factory=list)
+    uploaded_count: int = Field(default=0, ge=0)
+    architecture_description: str
+
+
+class MarketNarrativeOutput(BaseModel):
+    """Schema-bound Claude output for a market snapshot only."""
+
+    summary: str
+
+
+class FitNarrativeOutput(BaseModel):
+    """Schema-bound explanation that cannot replace deterministic fit values."""
+
+    strengths: list[str] = Field(default_factory=list)
+    weaknesses: list[str] = Field(default_factory=list)
+    risks: list[str] = Field(default_factory=list)
+    reasons: list[str] = Field(default_factory=list)
+
+
+class ConceptNarrativeOutput(BaseModel):
+    """Schema-bound rationales keyed only to allowed candidate IDs."""
+
+    rationales: dict[str, str] = Field(default_factory=dict)
+
+
+class CostNarrativeOutput(BaseModel):
+    """Schema-bound explanation for a deterministic cost range."""
+
+    drivers: list[str] = Field(default_factory=list)
+
+
+class SpaceNarrativeOutput(BaseModel):
+    """Schema-bound workflow notes for a deterministic space plan."""
+
+    workflow_notes: list[str] = Field(default_factory=list)
+    floor_plan_notes: list[str] = Field(default_factory=list)
+
+
+class VisualizationNarrativeOutput(BaseModel):
+    """Schema-bound architecture description used as an image-edit prompt input."""
+
+    architecture_description: str
+    edit_prompt: str

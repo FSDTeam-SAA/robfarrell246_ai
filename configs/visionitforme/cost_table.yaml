@@ -1,0 +1,14 @@
+# PLACEHOLDER build-out costs in USD per rentable square foot. Replace with approved local data.
+profiles:
+  food_light: {low_per_sqft: 95, high_per_sqft: 155}
+  restaurant_heavy: {low_per_sqft: 180, high_per_sqft: 310}
+  fitness: {low_per_sqft: 75, high_per_sqft: 135}
+  personal_service_wet: {low_per_sqft: 105, high_per_sqft: 180}
+  medical: {low_per_sqft: 160, high_per_sqft: 275}
+  retail_light: {low_per_sqft: 55, high_per_sqft: 110}
+
+# Condition factors are applied before TI and landlord-work credits.
+condition_multipliers:
+  shell: 1.0
+  vanilla_box: 0.78
+  second_gen: 0.58

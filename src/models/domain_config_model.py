@@ -76,17 +76,57 @@ class ScoringWeights(BaseModel):
         return self
 
 
+class CostProfile(BaseModel):
+    """Formula inputs for one concept's tenant-improvement cost range."""
+
+    low_per_sqft: float = Field(gt=0)
+    high_per_sqft: float = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _valid_range(self) -> "CostProfile":
+        if self.high_per_sqft < self.low_per_sqft:
+            raise ValueError("high_per_sqft must be greater than or equal to low_per_sqft")
+        return self
+
+
+class ZoneDefinition(BaseModel):
+    """One named spatial zone expressed as a share of the usable footprint."""
+
+    id: str
+    label: str
+    ratio: float = Field(gt=0, le=1)
+
+
+class ZoneTemplate(BaseModel):
+    """A treemap-ready set of zones whose ratios cover the full footprint."""
+
+    zones: list[ZoneDefinition] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _ratios_sum_to_one(self) -> "ZoneTemplate":
+        if abs(sum(zone.ratio for zone in self.zones) - 1.0) > 0.001:
+            raise ValueError("zone ratios must sum to 1.0")
+        return self
+
+
 class DomainConfig(BaseModel):
     """All domain defaults resolved for one request."""
 
     concepts: dict[str, ConceptDefinition]
     scoring_weights: ScoringWeights
+    cost_profiles: dict[str, CostProfile]
+    condition_multipliers: dict[str, float]
+    zone_templates: dict[str, ZoneTemplate]
 
     @model_validator(mode="after")
     def _ids_match_keys(self) -> "DomainConfig":
         for key, concept in self.concepts.items():
             if key != concept.id:
                 raise ValueError(f"concept key '{key}' does not match id '{concept.id}'")
+            if concept.cost_profile_id not in self.cost_profiles:
+                raise ValueError(f"{key}: unknown cost profile '{concept.cost_profile_id}'")
+            if concept.zone_template_id not in self.zone_templates:
+                raise ValueError(f"{key}: unknown zone template '{concept.zone_template_id}'")
         return self
 
 
@@ -97,6 +137,9 @@ class ConfigOverrides(BaseModel):
     scoring_weights: dict[str, float] | None = None
     concept_ids: list[str] | None = None
     concepts: list[dict[str, object]] | None = None
+    cost_profiles: dict[str, dict[str, float]] | None = None
+    condition_multipliers: dict[str, float] | None = None
+    zone_templates: dict[str, list[dict[str, object]]] | None = None
 
 
 class ResolvedConfig(BaseModel):

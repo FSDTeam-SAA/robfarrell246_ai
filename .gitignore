@@ -1,4 +1,10 @@
 .env
+# Service-account credentials must never be committed. Add narrowly scoped exceptions only for fixtures.
+*.json
+!package.json
+!package-lock.json
+!tsconfig.json
+*.smoke.png
 .venv/
 __pycache__/
 *.py[cod]

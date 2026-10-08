@@ -23,3 +23,11 @@ Use FastAPI, Pydantic settings, and explicit interfaces without a heavy AI frame
 - `config_version` = override `version` label if sent, else `<base>+ovr.<sha8>` of the overrides.
 - Places results include `displayName`; only place_id may be stored indefinitely by the backend.
 - `/docs` and `/openapi.json` are public only when ENVIRONMENT != production.
+
+## 2026-10-08 — AI feature completion and deployment readiness
+
+- Domain math is always deterministic in `src/analysis/`; Claude receives only immutable result context for explanation, rationales, narratives, and visualization architecture.
+- Async visualization and full-analysis jobs are retained in process memory only. `JobService` deduplicates `module:request_id`; the backend callback remains the durable result record.
+- Development is deliberately startable without provider credentials. Endpoint-required missing providers raise `provider_not_configured` with the setting name and map to HTTP 503; production aggregates all invalid/missing settings at startup.
+- Base64 Vertex service-account JSON is written only to an OS temporary file at runtime and removed during runtime shutdown. It is never logged or committed.
+- Provider endpoint URLs remain fixed public adapter constants to avoid redirecting server-key traffic through arbitrary configuration. Credentials and models remain environment-only.

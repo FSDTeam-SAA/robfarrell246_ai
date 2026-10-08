@@ -24,8 +24,8 @@ async def test_completed_outcome_carries_usage_and_versions(runtime: RuntimeServ
     assert outcome.status == "completed"
     assert outcome.results == {"score": 80}
     assert [u.provider for u in outcome.usage] == ["p"]
-    assert outcome.config_version == "2026.10.0-placeholder"
-    assert outcome.prompt_version == "2026.10.0"
+    assert outcome.config_version == "2026.10.1-placeholder"
+    assert outcome.prompt_version == "2026.10.1"
 
 
 async def test_app_error_yields_failed_outcome(runtime: RuntimeService) -> None:

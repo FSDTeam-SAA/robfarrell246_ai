@@ -33,6 +33,7 @@ from src.llm.prompt_loader import PromptLoader
 from src.models.envelope_model import ModuleOutcome
 from src.rag.embeddings.base import EmbeddingProvider
 from src.rag.embeddings.vertex_embedding_provider import VertexEmbeddingProvider
+from src.services.job_service import JobService
 from src.utils.inflight_registry import InflightRegistry
 
 logger = get_logger(__name__)
@@ -57,6 +58,7 @@ class RuntimeService:
     backend: BackendClient
     presigned: PresignedUrlClient
     callbacks: CallbackClient
+    jobs: JobService
     inflight: InflightRegistry[ModuleOutcome] = field(default_factory=InflightRegistry)
 
     @classmethod
@@ -64,6 +66,7 @@ class RuntimeService:
         """Construct every dependency from settings; SDK clients are created lazily or cheaply."""
         pricing = load_pricing(settings.ai_config_dir / PRICING_FILE)
         http = build_http_client(settings)
+        credentials_path = settings.materialize_vertex_credentials()
         runtime = cls(
             settings=settings,
             pricing=pricing,
@@ -75,8 +78,9 @@ class RuntimeService:
             embedding=VertexEmbeddingProvider(
                 project=settings.google_cloud_project,
                 location=settings.google_cloud_location,
-                credentials_path=settings.google_application_credentials,
+                credentials_path=credentials_path,
                 model=settings.vertex_embedding_model,
+                timeout_seconds=settings.vertex_timeout_seconds,
                 pricing=pricing,
             ),
             geocoder=build_geocoding_provider(settings, http, pricing),
@@ -86,6 +90,11 @@ class RuntimeService:
             backend=build_backend_client(settings, http),
             presigned=build_presigned_url_client(settings, http),
             callbacks=build_callback_client(settings, http),
+            jobs=JobService(
+                max_concurrent=settings.ai_max_concurrent_jobs,
+                timeout_seconds=settings.ai_job_timeout_seconds,
+                retention_seconds=settings.ai_job_retention_seconds,
+            ),
         )
         runtime.warn_on_open_allowlists()
         return runtime
@@ -93,27 +102,39 @@ class RuntimeService:
     def warn_on_open_allowlists(self) -> None:
         """Log once at startup when outbound URL allowlists are unrestricted."""
         if not self.settings.ai_fetch_allowed_hosts:
-            logger.warning(
-                "AI_FETCH_ALLOWED_HOSTS is empty: presigned URLs to any host are allowed"
-            )
+            logger.warning("AI_FETCH_ALLOWED_HOSTS is empty: presigned URLs allow any host")
         if not callback_allowed_hosts(self.settings):
             logger.warning("No callback host allowlist: callbacks to any host are allowed")
 
-    def provider_status(self) -> dict[str, bool]:
-        """Return whether each external dependency is configured (no live calls)."""
+    def provider_status(self) -> dict[str, str]:
+        """Return cheap provider readiness states without making any provider calls."""
+
+        def state(configured: bool, error: str | None = None) -> str:
+            if error:
+                return "error"
+            return "ok" if configured else "not_configured"
+
+        census_acs = getattr(
+            self.demographics, "acs_is_configured", self.demographics.is_configured
+        )
+        credential_error = self.settings.vertex_credentials_error
         return {
-            "anthropic": self.llm.is_configured,
-            "google_geocoding": self.geocoder.is_configured,
-            "google_places": self.poi.is_configured,
-            "google_routes": self.routing.is_configured,
-            "census": self.demographics.is_configured,
-            "vertex_image": self.image.is_configured,
-            "vertex_embedding": self.embedding.is_configured,
-            "backend_api": self.backend.is_configured,
-            "callback_signing": self.callbacks.is_configured,
-            "internal_auth": bool(self.settings.ai_service_internal_secret.get_secret_value()),
+            "anthropic": state(self.llm.is_configured),
+            "google_geocoding": state(self.geocoder.is_configured),
+            "google_places": state(self.poi.is_configured),
+            "google_routes": state(self.routing.is_configured),
+            "census_geocoder": state(self.demographics.is_configured),
+            "census_acs": state(bool(census_acs)),
+            "vertex_image": state(self.image.is_configured, credential_error),
+            "vertex_embedding": state(self.embedding.is_configured, credential_error),
+            "backend_api": state(self.backend.is_configured),
+            "callback_signing": state(self.callbacks.is_configured),
+            "internal_auth": state(
+                bool(self.settings.ai_service_internal_secret.get_secret_value())
+            ),
         }
 
     async def aclose(self) -> None:
         """Release network resources at shutdown."""
         await self.http.aclose()
+        self.settings.cleanup_vertex_credentials()

@@ -27,6 +27,13 @@ from src.models.geo_model import GeoPoint
 
 PRICING = load_pricing(PROJECT_ROOT / "configs" / "visionitforme" / "provider_pricing.yaml")
 CENTER = GeoPoint(lat=33.7490, lng=-84.3880)
+ACS_VARIABLES = {
+    "B01003_001E": "total_population",
+    "B19013_001E": "median_household_income",
+    "B01002_001E": "median_age",
+    "B11001_001E": "households",
+    "B19301_001E": "per_capita_income",
+}
 
 GEOCODE_OK = {
     "status": "OK",
@@ -202,7 +209,12 @@ async def test_census_tract_and_acs(http: HttpClient) -> None:
 
     acs_route = respx.get(ACS_URL.format(year=2024)).mock(side_effect=acs)
     provider = CensusDemographicsProvider(
-        http, api_key="ck", acs_year=2024, benchmark="Public_AR_Current", vintage="Current_Current"
+        http,
+        api_key="ck",
+        acs_year=2024,
+        benchmark="Public_AR_Current",
+        vintage="Current_Current",
+        acs_variables=ACS_VARIABLES,
     )
     result = await provider.demographics(CENTER)
     assert result.tract_geoid == "13121001100"
@@ -220,7 +232,44 @@ async def test_census_outside_us_is_not_found(http: HttpClient) -> None:
         return_value=httpx.Response(200, json={"result": {"geographies": {"Census Tracts": []}}})
     )
     provider = CensusDemographicsProvider(
-        http, api_key="ck", acs_year=2024, benchmark="b", vintage="v"
+        http, api_key="ck", acs_year=2024, benchmark="b", vintage="v", acs_variables=ACS_VARIABLES
     )
     with pytest.raises(NotFoundError):
         await provider.demographics(GeoPoint(lat=51.5, lng=-0.12))
+
+
+@respx.mock
+async def test_census_invalid_key_has_clear_error(http: HttpClient) -> None:
+    """Census returns its invalid/unactivated-key message rather than a generic empty response."""
+    respx.get(GEOCODER_URL).mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "result": {
+                    "geographies": {
+                        "Census Tracts": [
+                            {
+                                "STATE": "13",
+                                "COUNTY": "121",
+                                "TRACT": "001100",
+                                "GEOID": "13121001100",
+                            }
+                        ]
+                    }
+                }
+            },
+        )
+    )
+    respx.get(ACS_URL.format(year=2024)).mock(
+        return_value=httpx.Response(200, json={"error": "invalid key"})
+    )
+    provider = CensusDemographicsProvider(
+        http,
+        api_key="bad-key",
+        acs_year=2024,
+        benchmark="Public_AR_Current",
+        vintage="Current_Current",
+        acs_variables=ACS_VARIABLES,
+    )
+    with pytest.raises(ProviderError, match="Census ACS rejected the request: invalid key"):
+        await provider.demographics(CENTER)

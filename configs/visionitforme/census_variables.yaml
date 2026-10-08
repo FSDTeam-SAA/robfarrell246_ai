@@ -1,0 +1,7 @@
+# ACS variables are versioned configuration, not provider code. Review them when changing ACS years.
+variables:
+  B01003_001E: total_population
+  B19013_001E: median_household_income
+  B01002_001E: median_age
+  B11001_001E: households
+  B19301_001E: per_capita_income

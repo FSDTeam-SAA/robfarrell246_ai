@@ -28,7 +28,18 @@ def test_fails_closed_when_secret_not_configured() -> None:
 def test_docs_public_outside_production_only() -> None:
     with TestClient(create_app(make_settings())) as test_client:
         assert test_client.get("/openapi.json").status_code == 200
-    production = make_settings(environment="production")
+    production = make_settings(
+        environment="production",
+        anthropic_api_key="test-anthropic-key",
+        anthropic_model="test-model",
+        google_maps_server_key="test-maps-key",
+        google_cloud_project="test-project",
+        google_cloud_location="us-central1",
+        google_application_credentials="C:/tmp/test-service-account.json",
+        vertex_image_model="test-image-model",
+        vertex_embedding_model="test-embedding-model",
+        census_api_key="test-census-key",
+    )
     with TestClient(create_app(production)) as test_client:
         assert test_client.get("/openapi.json").status_code == 401
         authed = test_client.get("/openapi.json", headers={"X-Internal-Secret": INTERNAL_SECRET})

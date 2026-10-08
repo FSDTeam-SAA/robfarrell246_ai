@@ -14,13 +14,6 @@ from src.utils.ttl_cache import TTLCache
 GEOCODER_URL = "https://geocoding.geo.census.gov/geocoder/geographies/coordinates"
 ACS_URL = "https://api.census.gov/data/{year}/acs/acs5"
 TRACT_LAYER = "Census Tracts"
-ACS_VARIABLES = {
-    "B01003_001E": "total_population",
-    "B19013_001E": "median_household_income",
-    "B01002_001E": "median_age",
-    "B11001_001E": "households",
-    "B19301_001E": "per_capita_income",
-}
 INTEGER_FIELDS = {"total_population", "households"}
 CACHE_TTL_SECONDS = 24 * 3600
 
@@ -49,16 +42,24 @@ class CensusDemographicsProvider(DemographicsProvider):
         acs_year: int,
         benchmark: str,
         vintage: str,
+        acs_variables: dict[str, str],
     ) -> None:
         self._http = http
         self._api_key = api_key
         self._acs_year = acs_year
         self._benchmark = benchmark
         self._vintage = vintage
+        self._acs_variables = acs_variables
         self._cache: TTLCache[DemographicsResult] = TTLCache(CACHE_TTL_SECONDS)
 
     @property
     def is_configured(self) -> bool:
+        """The public Census Geocoder is always available; ACS is checked per query."""
+        return True
+
+    @property
+    def acs_is_configured(self) -> bool:
+        """Return whether protected ACS data calls can be made."""
         return bool(self._api_key)
 
     async def demographics(self, point: GeoPoint) -> DemographicsResult:
@@ -114,7 +115,9 @@ class CensusDemographicsProvider(DemographicsProvider):
         return first["STATE"], first["COUNTY"], first["TRACT"], first["GEOID"]
 
     async def _acs(self, geography: list[tuple[str, str]]) -> DemographicStats:
-        params = [("get", ",".join(ACS_VARIABLES)), *geography, ("key", self._api_key)]
+        if not self.acs_is_configured:
+            raise ProviderNotConfiguredError("CENSUS_API_KEY is not set for Census ACS.")
+        params = [("get", ",".join(self._acs_variables)), *geography, ("key", self._api_key)]
         started = time.perf_counter()
         status: UsageStatus = "error"
         try:
@@ -125,10 +128,16 @@ class CensusDemographicsProvider(DemographicsProvider):
             status = "ok"
         finally:
             record_call(self.name, "acs", started, status=status)
+        if isinstance(rows, dict) and rows.get("error"):
+            raise ProviderError(
+                f"Census ACS rejected the request: {rows['error']}",
+                provider=self.name,
+                retryable=False,
+            )
         if not isinstance(rows, list) or len(rows) < 2:
             raise ProviderError("ACS returned no rows.", provider=self.name, retryable=False)
         header, values = rows[0], rows[1]
         raw = dict(zip(header, values, strict=False))
         return DemographicStats.model_validate(
-            {field: _number(raw.get(var), field) for var, field in ACS_VARIABLES.items()}
+            {field: _number(raw.get(var), field) for var, field in self._acs_variables.items()}
         )

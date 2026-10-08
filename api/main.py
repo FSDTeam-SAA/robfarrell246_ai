@@ -5,7 +5,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from api.controllers import health_controller, meta_controller
+from api.controllers import (
+    analysis_controller,
+    async_controller,
+    health_controller,
+    meta_controller,
+)
 from api.exception_handlers import register_exception_handlers
 from api.middleware.internal_auth_middleware import InternalAuthMiddleware
 from src.core.config import Settings, get_settings
@@ -58,7 +63,12 @@ def create_app(
         docs_public=settings.docs_enabled,
     )
     register_exception_handlers(app)
-    for router in (health_controller.router, meta_controller.router):
+    for router in (
+        health_controller.router,
+        meta_controller.router,
+        analysis_controller.router,
+        async_controller.router,
+    ):
         app.include_router(router)
     return app
 

@@ -1,14 +1,13 @@
-"""Manual live smoke test: hit each real provider once. Never run in CI (costs money).
+"""Manual provider smoke test; this spends money and must never run in CI.
 
 Usage:
-    uv run python scripts/live_smoke.py --yes [--address "..."] [--image photo.jpg] [--embed]
+    uv run python scripts/live_smoke.py --yes [--address "..."] [--with-image]
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
-import json
 import sys
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -19,8 +18,8 @@ from pydantic import BaseModel
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.core.config import get_settings  # noqa: E402
+from src.core.exceptions import ProviderNotConfiguredError  # noqa: E402
 from src.core.usage_collector import usage_scope  # noqa: E402
-from src.integrations.clients.presigned_url_client import sniff_image_type  # noqa: E402
 from src.llm.base import ImageEditRequest  # noqa: E402
 from src.llm.structured_output import StructuredOutputRunner  # noqa: E402
 from src.models.image_model import ImageBlob  # noqa: E402
@@ -28,6 +27,11 @@ from src.services.runtime_service import RuntimeService  # noqa: E402
 
 DEFAULT_ADDRESS = "191 Peachtree St NE, Atlanta, GA 30303"
 ONE_MILE_METERS = 1609.344
+PNG_1X1 = (
+    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+    b"\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\x0dIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01"
+    b"\x0d\x0a-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+)
 
 
 class SmokeEcho(BaseModel):
@@ -35,77 +39,121 @@ class SmokeEcho(BaseModel):
     echo: str
 
 
-async def check(name: str, step: Callable[[], Awaitable[Any]]) -> Any:
+def _hint(name: str, exc: Exception) -> str:
+    """Map common provider errors to a non-secret, action-oriented remediation."""
+    message = str(exc)
+    if isinstance(exc, ProviderNotConfiguredError):
+        return "fill the named variable in .env, then rerun this command"
+    if "REQUEST_DENIED" in message:
+        return "enable the required Google API and check server-key API/IP restrictions"
+    if "OVER_QUERY_LIMIT" in message or "429" in message:
+        return "check quota/billing, then wait for quota recovery before retrying"
+    if "Census ACS rejected" in message:
+        return "activate the Census API key and verify CENSUS_ACS_YEAR"
+    if "401" in message or "403" in message:
+        return "check credentials, project permissions, and enabled provider APIs"
+    if name.startswith("vertex"):
+        return "grant the service account Vertex AI User and verify project/location/model"
+    return "check the provider status, credentials, and the safe error above"
+
+
+async def check(name: str, step: Callable[[], Awaitable[Any]]) -> tuple[Any, bool]:
+    """Run one probe and print a compact result row without disclosing configuration."""
     try:
         result = await step()
-        print(f"[ok]   {name}")
-        return result
+        print(f"PASS  {name}")
+        return result, True
     except Exception as exc:  # noqa: BLE001 - report every failure and continue
-        print(f"[FAIL] {name}: {type(exc).__name__}: {exc}")
-        return None
+        print(f"FAIL  {name}: {type(exc).__name__}: {exc}")
+        print(f"      Fix: {_hint(name, exc)}")
+        return None, False
 
 
 async def main(args: argparse.Namespace) -> int:
     runtime = RuntimeService.build(get_settings())
-    print(json.dumps(runtime.provider_status(), indent=2))
-    with usage_scope() as usage:
-        geo = await check("google geocoding", lambda: runtime.geocoder.geocode(args.address))
-        if geo is not None:
-            point = geo.location
-            places = await check(
-                "google places nearby",
-                lambda: runtime.poi.search_nearby(point, ["coffee_shop"], ONE_MILE_METERS, 5),
+    failures = 0
+    print("Provider smoke test (each probe is live and may incur provider charges)")
+    try:
+        with usage_scope() as usage:
+            geo, passed = await check(
+                "google geocoding",
+                lambda: runtime.geocoder.geocode(args.address),
             )
-            if places:
-                await check(
-                    "google routes matrix",
-                    lambda: runtime.routing.drive_times(point, [places[0].location]),
+            failures += not passed
+            point = geo.location if geo is not None else None
+            if point is None:
+                print("FAIL  google places: skipped because geocoding failed")
+                print("FAIL  google routes: skipped because geocoding failed")
+                print("FAIL  Census geocoder + ACS: skipped because geocoding failed")
+                failures += 3
+            else:
+                _, passed = await check(
+                    "google places (New)",
+                    lambda: runtime.poi.search_nearby(
+                        point,
+                        ["coffee_shop"],
+                        ONE_MILE_METERS,
+                        1,
+                    ),
                 )
-            await check("census tract + ACS", lambda: runtime.demographics.demographics(point))
-        runner = StructuredOutputRunner(runtime.llm, runtime.prompts)
-        await check(
-            "anthropic structured output",
-            lambda: runner.run(
-                operation="smoke_test",
-                output_model=SmokeEcho,
-                task_template="analysis/smoke_test.v1.jinja",
-                context={"input_json": json.dumps({"address": args.address})},
-            ),
-        )
-        if args.image:
-            data = Path(args.image).read_bytes()
-            mime = sniff_image_type(data) or "image/jpeg"
-            source = ImageBlob(data=data, mime_type=mime)
-            result = await check(
-                "vertex image edit",
-                lambda: runtime.image.edit_image(
-                    ImageEditRequest(
-                        operation="smoke_test",
-                        source=source,
-                        prompt=runtime.prompts.render("analysis/smoke_image_edit.v1.jinja"),
-                        variations=1,
-                    )
+                failures += not passed
+                _, passed = await check(
+                    "google routes",
+                    lambda: runtime.routing.drive_times(point, [point]),
+                )
+                failures += not passed
+                _, passed = await check(
+                    "Census geocoder + ACS",
+                    lambda: runtime.demographics.demographics(point),
+                )
+                failures += not passed
+            runner = StructuredOutputRunner(runtime.llm, runtime.prompts)
+            _, passed = await check(
+                "anthropic structured output",
+                lambda: runner.run(
+                    operation="smoke_test",
+                    output_model=SmokeEcho,
+                    task_template="analysis/smoke_test.v1.jinja",
+                    context={"input_json": '{"probe":"minimal"}'},
                 ),
             )
-            if result is not None:
-                out = Path(args.image).with_suffix(".smoke.png")
-                out.write_bytes(result.images[0].data)
-                print(f"       wrote {out}")
-        if args.embed:
-            await check("vertex embedding", lambda: runtime.embedding.embed(["retail space"]))
-    await runtime.aclose()
-    print("\nusage:")
-    for record in usage:
-        print("  " + record.model_dump_json())
-    return 0
+            failures += not passed
+            _, passed = await check(
+                "vertex embeddings",
+                lambda: runtime.embedding.embed(["retail"]),
+            )
+            failures += not passed
+            if args.with_image:
+                _, passed = await check(
+                    "vertex image edit",
+                    lambda: runtime.image.edit_image(
+                        ImageEditRequest(
+                            operation="smoke_image_edit",
+                            source=ImageBlob(data=PNG_1X1, mime_type="image/png"),
+                            prompt="Preserve this one-pixel image.",
+                            variations=1,
+                        )
+                    ),
+                )
+                failures += not passed
+            else:
+                print("SKIP  vertex image edit (run again with --with-image to make one edit)")
+        print(f"\nResult: {'PASS' if not failures else f'FAIL ({failures} checks)'}")
+        print(f"Recorded {len(usage)} usage events; provider values and secrets are never printed.")
+        return 0 if not failures else 1
+    finally:
+        await runtime.aclose()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--yes", action="store_true", help="confirm this spends real API money")
     parser.add_argument("--address", default=DEFAULT_ADDRESS)
-    parser.add_argument("--image", help="local photo to send to the Vertex image model")
-    parser.add_argument("--embed", action="store_true", help="also call the embedding model")
+    parser.add_argument(
+        "--with-image",
+        action="store_true",
+        help="also make one billable Vertex image-edit call using a built-in 1x1 PNG",
+    )
     parsed = parser.parse_args()
     if not parsed.yes:
         parser.error("refusing to call live APIs without --yes")

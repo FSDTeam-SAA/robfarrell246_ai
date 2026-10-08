@@ -1,0 +1,129 @@
+"""Market and geo orchestration; provider data is normalized before Claude sees it."""
+
+import json
+
+from src.core.exceptions import AppError, ValidationError
+from src.llm.structured_output import StructuredOutputRunner
+from src.models.analysis_model import MarketNarrativeOutput, MarketSnapshot
+from src.models.geo_model import GeoPoint, PlaceResult
+from src.services.module_service import ModuleService
+
+MILES_TO_METERS = 1609.344
+
+
+class MarketService(ModuleService):
+    """Build a normalized market snapshot from geospatial providers."""
+
+    async def run(
+        self,
+        *,
+        request_id: str,
+        project: dict | None,
+        project_ref_id: str | None,
+        concept_id: str | None,
+        overrides: dict | None,
+    ) -> object:
+        """Run market work once per in-flight request and return the common outcome."""
+
+        async def work(context: object) -> MarketSnapshot:
+            from src.services.execution_service import ModuleContext
+
+            ctx = context if isinstance(context, ModuleContext) else None
+            if ctx is None:  # pragma: no cover - protected by ExecutionService's contract
+                raise RuntimeError("Market execution context missing")
+            self._require_configured(self._runtime.geocoder, "GOOGLE_MAPS_SERVER_KEY")
+            self._require_configured(self._runtime.poi, "GOOGLE_MAPS_SERVER_KEY")
+            self._require_configured(self._runtime.routing, "GOOGLE_MAPS_SERVER_KEY")
+            if not bool(
+                getattr(
+                    self._runtime.demographics,
+                    "acs_is_configured",
+                    self._runtime.demographics.is_configured,
+                )
+            ):
+                from src.core.exceptions import ProviderNotConfiguredError
+
+                raise ProviderNotConfiguredError(
+                    "PROVIDER_NOT_CONFIGURED: set CENSUS_API_KEY for Census ACS."
+                )
+            self._require_configured(
+                self._runtime.llm,
+                "ANTHROPIC_API_KEY and ANTHROPIC_MODEL",
+            )
+            resolved_project = await self._project(project, project_ref_id)
+            selected_concept = self._concept(ctx, resolved_project, concept_id)
+            point, formatted_address = await self._resolve_point(resolved_project)
+            demographics = None
+            try:
+                demographics = await self._runtime.demographics.demographics(point)
+            except AppError as exc:
+                ctx.add_error(exc, "census")
+
+            counts: dict[str, int] = {}
+            by_id: dict[str, PlaceResult] = {}
+            for radius in self._runtime.settings.competitor_radii_miles:
+                try:
+                    matches = await self._runtime.poi.search_nearby(
+                        point,
+                        selected_concept.google_place_types,
+                        radius * MILES_TO_METERS,
+                        self._runtime.settings.places_max_results,
+                    )
+                    counts[f"{radius:g}_miles"] = len(matches)
+                    by_id.update({place.place_id: place for place in matches})
+                except AppError as exc:
+                    ctx.add_error(exc, "places")
+                    break
+            competitors = list(by_id.values())
+            routes = []
+            if competitors:
+                try:
+                    max_targets = self._runtime.settings.competitor_drive_time_count
+                    route_targets = competitors[:max_targets]
+                    routes = await self._runtime.routing.drive_times(
+                        point, [place.location for place in route_targets]
+                    )
+                except AppError as exc:
+                    ctx.add_error(exc, "routes")
+            snapshot = MarketSnapshot(
+                location=point,
+                formatted_address=formatted_address,
+                demographics=demographics,
+                competitors=competitors,
+                routes=routes,
+                competitor_counts_by_radius=counts,
+            )
+            try:
+                narrative = await StructuredOutputRunner(
+                    self._runtime.llm, self._runtime.prompts
+                ).run(
+                    operation="market_summary",
+                    output_model=MarketNarrativeOutput,
+                    task_template="analysis/market_summary.v1.jinja",
+                    context={"input_json": json.dumps(snapshot.model_dump(), default=str)},
+                )
+                snapshot.summary = narrative.summary
+            except AppError as exc:
+                ctx.add_error(exc, "market_summary")
+            return snapshot
+
+        return await self._run(
+            request_id=request_id, module="market", overrides=overrides, work=work
+        )
+
+    async def _resolve_point(self, project: object) -> tuple[GeoPoint, str]:
+        from src.models.project_model import Project
+
+        if not isinstance(project, Project):  # pragma: no cover - defensive typing boundary
+            raise RuntimeError("Resolved project has an unexpected type")
+        if project.lat is not None and project.lng is not None:
+            return (
+                GeoPoint(lat=project.lat, lng=project.lng),
+                project.address or "Provided coordinates",
+            )
+        if not project.address:
+            raise ValidationError(
+                "Project address or latitude/longitude is required.", module="market"
+            )
+        geocoded = await self._runtime.geocoder.geocode(project.address)
+        return geocoded.location, geocoded.formatted_address

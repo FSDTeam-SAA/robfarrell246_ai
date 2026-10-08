@@ -18,6 +18,8 @@ from src.utils.dict_utils import deep_merge, stable_hash
 MANIFEST_FILE = "manifest.yaml"
 CONCEPTS_FILE = "concepts.yaml"
 WEIGHTS_FILE = "scoring_weights.yaml"
+COST_TABLE_FILE = "cost_table.yaml"
+ZONE_TEMPLATES_FILE = "zone_templates.yaml"
 
 
 def _read_yaml(path: Path) -> Any:
@@ -39,9 +41,17 @@ class ConfigRegistry:
         """Load and validate every YAML file in the config directory."""
         manifest = _read_yaml(directory / MANIFEST_FILE) or {}
         concepts = (_read_yaml(directory / CONCEPTS_FILE) or {}).get("concepts", [])
+        costs = _read_yaml(directory / COST_TABLE_FILE) or {}
+        zones = _read_yaml(directory / ZONE_TEMPLATES_FILE) or {}
         raw = {
             "concepts": {item["id"]: item for item in concepts},
             "scoring_weights": _read_yaml(directory / WEIGHTS_FILE),
+            "cost_profiles": costs.get("profiles", {}),
+            "condition_multipliers": costs.get("condition_multipliers", {}),
+            "zone_templates": {
+                template_id: {"zones": zone_list}
+                for template_id, zone_list in zones.get("templates", {}).items()
+            },
         }
         try:
             defaults = DomainConfig.model_validate(raw)
@@ -65,6 +75,18 @@ class ConfigRegistry:
         data = self._defaults.model_dump()
         if overrides.scoring_weights:
             data["scoring_weights"] = deep_merge(data["scoring_weights"], overrides.scoring_weights)
+        if overrides.cost_profiles:
+            data["cost_profiles"] = deep_merge(data["cost_profiles"], overrides.cost_profiles)
+        if overrides.condition_multipliers:
+            data["condition_multipliers"] = deep_merge(
+                data["condition_multipliers"], overrides.condition_multipliers
+            )
+        if overrides.zone_templates:
+            zone_overrides = {
+                template_id: {"zones": zones}
+                for template_id, zones in overrides.zone_templates.items()
+            }
+            data["zone_templates"] = deep_merge(data["zone_templates"], zone_overrides)
         for concept in overrides.concepts or []:
             concept_id = str(concept.get("id", ""))
             base = data["concepts"].get(concept_id, {})

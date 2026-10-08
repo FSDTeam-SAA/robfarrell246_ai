@@ -2,14 +2,11 @@
 # The backend owns real billing and credits. Verify against current provider price pages.
 version: "2026.10.0-placeholder"
 
-# USD per million tokens, keyed by the exact ANTHROPIC_MODEL value.
+# USD per million tokens for the environment-configured ANTHROPIC_MODEL.
+# Update this default with the approved model's current pricing; no model IDs are committed.
 # Cache write/read default to 1.25x / 0.1x of input when omitted.
 llm:
-  claude-opus-5-5: {input_per_mtok: 4.0, output_per_mtok: 20.0, cache_read_per_mtok: 0.20}
-  claude-sonnet-5-5: {input_per_mtok: 2.0, output_per_mtok: 10.0, cache_read_per_mtok: 0.20}
-  claude-haiku-4-5: {input_per_mtok: 1.0, output_per_mtok: 5.0}
-  claude-fable-5-1: {input_per_mtok: 10.0, output_per_mtok: 50.0, cache_read_per_mtok: 0.25}
-  default: {input_per_mtok: 4.0, output_per_mtok: 20.0}
+  default: {input_per_mtok: 4.0, output_per_mtok: 20.0, cache_read_per_mtok: 0.20}
 
 # USD per billable unit (one request, one route-matrix element, one image).
 units:

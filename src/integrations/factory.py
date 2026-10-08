@@ -67,6 +67,7 @@ def build_demographics_provider(settings: Settings, http: HttpClient) -> Demogra
         acs_year=settings.census_acs_year,
         benchmark=settings.census_geocoder_benchmark,
         vintage=settings.census_geocoder_vintage,
+        acs_variables=settings.census_acs_variables(),
     )
 
 

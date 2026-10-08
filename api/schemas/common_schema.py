@@ -94,3 +94,6 @@ class JobAcceptedResponse(BaseModel):
     request_id: str
     job_id: str
     status: Literal["accepted"] = "accepted"
+    usage: list[UsageItem] = []
+    config_version: str
+    prompt_version: str

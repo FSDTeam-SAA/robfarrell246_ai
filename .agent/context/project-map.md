@@ -19,3 +19,7 @@ last_updated: 2026-10-06
 `src/analysis/` deterministic domain logic; `config_registry.py` loads YAML defaults and applies `config_overrides`. `src/models/` domain models (`project_model.py`, `geo_model.py`, `domain_config_model.py`, `envelope_model.py`). `src/utils/` TTL cache, in-flight registry, retry, HMAC signing, URL guard, dict merge. `src/rag/embeddings/` EmbeddingProvider scaffold (Vertex). `src/prompts/analysis/` versioned templates + `manifest.yaml` (prompt_version).
 
 `configs/visionitforme/` PLACEHOLDER YAML: `manifest.yaml` (config_version), `concepts.yaml`, `scoring_weights.yaml`, `provider_pricing.yaml`. `tests/` uses `tests/fakes.py` and `respx`; no live calls. `scripts/live_smoke.py` is manual only. `src/{agents,chatbot,repositories,evaluation}` are unused template folders kept for the structure check.
+
+## Phase B additions (2026-10-08)
+
+`api/controllers/analysis_controller.py` exposes market, fit, concepts, cost, space, and report modules. `api/controllers/async_controller.py` exposes visualization, pipeline, and job-status endpoints. `src/services/` now includes each analysis use case, `pipeline_service.py`, `visualization_service.py`, and process-local `job_service.py`. `src/analysis/` includes deterministic scoring, selection, costing, space allocation, and narrative-number validation. `src/models/analysis_model.py` and `job_model.py` carry typed feature outputs. The versioned config directory now includes cost, zone, and Census variable YAML; `src/prompts/analysis/` has one versioned prompt per feature.

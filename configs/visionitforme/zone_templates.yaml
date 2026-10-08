@@ -1,0 +1,86 @@
+# PLACEHOLDER zone allocations. Ratios must sum to 1.0 per template.
+templates:
+  cafe:
+    - {id: customer_area, label: Customer area, ratio: 0.42}
+    - {id: counter_bar, label: Counter and bar, ratio: 0.18}
+    - {id: prep, label: Prep and back bar, ratio: 0.20}
+    - {id: storage, label: Storage, ratio: 0.10}
+    - {id: restrooms_circulation, label: Restrooms and circulation, ratio: 0.10}
+  restaurant_qsr:
+    - {id: dining, label: Dining, ratio: 0.35}
+    - {id: kitchen, label: Kitchen, ratio: 0.30}
+    - {id: service, label: Service line, ratio: 0.15}
+    - {id: storage, label: Storage, ratio: 0.10}
+    - {id: restrooms_circulation, label: Restrooms and circulation, ratio: 0.10}
+  restaurant_fast_casual:
+    - {id: dining, label: Dining, ratio: 0.38}
+    - {id: kitchen, label: Kitchen, ratio: 0.27}
+    - {id: service, label: Service line, ratio: 0.15}
+    - {id: storage, label: Storage, ratio: 0.10}
+    - {id: restrooms_circulation, label: Restrooms and circulation, ratio: 0.10}
+  restaurant_full_service:
+    - {id: dining, label: Dining, ratio: 0.45}
+    - {id: kitchen, label: Kitchen, ratio: 0.28}
+    - {id: bar_waiting, label: Bar and waiting, ratio: 0.10}
+    - {id: storage, label: Storage, ratio: 0.07}
+    - {id: restrooms_circulation, label: Restrooms and circulation, ratio: 0.10}
+  bar:
+    - {id: guest_area, label: Guest area, ratio: 0.43}
+    - {id: bar, label: Bar, ratio: 0.17}
+    - {id: kitchen, label: Kitchen, ratio: 0.20}
+    - {id: storage, label: Storage, ratio: 0.10}
+    - {id: restrooms_circulation, label: Restrooms and circulation, ratio: 0.10}
+  fitness_studio:
+    - {id: studio_floor, label: Studio floor, ratio: 0.55}
+    - {id: reception, label: Reception, ratio: 0.12}
+    - {id: changing, label: Changing and lockers, ratio: 0.15}
+    - {id: storage, label: Storage, ratio: 0.08}
+    - {id: restrooms_circulation, label: Restrooms and circulation, ratio: 0.10}
+  salon:
+    - {id: service_floor, label: Service floor, ratio: 0.50}
+    - {id: reception, label: Reception, ratio: 0.12}
+    - {id: wash_color, label: Wash and color, ratio: 0.18}
+    - {id: storage, label: Storage, ratio: 0.08}
+    - {id: restrooms_circulation, label: Restrooms and circulation, ratio: 0.12}
+  spa:
+    - {id: treatment, label: Treatment rooms, ratio: 0.48}
+    - {id: reception, label: Reception, ratio: 0.12}
+    - {id: changing, label: Changing, ratio: 0.15}
+    - {id: relaxation, label: Relaxation, ratio: 0.12}
+    - {id: restrooms_circulation, label: Restrooms and circulation, ratio: 0.13}
+  medical_clinic:
+    - {id: treatment, label: Treatment rooms, ratio: 0.48}
+    - {id: reception, label: Reception and waiting, ratio: 0.18}
+    - {id: clinical_support, label: Clinical support, ratio: 0.16}
+    - {id: staff_storage, label: Staff and storage, ratio: 0.08}
+    - {id: restrooms_circulation, label: Restrooms and circulation, ratio: 0.10}
+  dental_office:
+    - {id: operatories, label: Operatories, ratio: 0.47}
+    - {id: reception, label: Reception and waiting, ratio: 0.18}
+    - {id: sterilization, label: Sterilization and lab, ratio: 0.13}
+    - {id: staff_storage, label: Staff and storage, ratio: 0.10}
+    - {id: restrooms_circulation, label: Restrooms and circulation, ratio: 0.12}
+  veterinary_clinic:
+    - {id: exam, label: Exam rooms, ratio: 0.32}
+    - {id: treatment, label: Treatment and procedure, ratio: 0.26}
+    - {id: reception, label: Reception and waiting, ratio: 0.17}
+    - {id: kennel, label: Kennel and holding, ratio: 0.15}
+    - {id: support, label: Support, ratio: 0.10}
+  retail_general:
+    - {id: sales_floor, label: Sales floor, ratio: 0.68}
+    - {id: fitting_service, label: Fitting and service, ratio: 0.08}
+    - {id: stockroom, label: Stockroom, ratio: 0.14}
+    - {id: office, label: Office, ratio: 0.03}
+    - {id: restrooms_circulation, label: Restrooms and circulation, ratio: 0.07}
+  pharmacy:
+    - {id: sales_floor, label: Sales floor, ratio: 0.43}
+    - {id: pharmacy, label: Pharmacy and dispensing, ratio: 0.25}
+    - {id: stockroom, label: Stockroom, ratio: 0.15}
+    - {id: consultation, label: Consultation, ratio: 0.07}
+    - {id: restrooms_circulation, label: Restrooms and circulation, ratio: 0.10}
+  laundromat:
+    - {id: machine_floor, label: Machine floor, ratio: 0.55}
+    - {id: folding, label: Folding area, ratio: 0.18}
+    - {id: service, label: Service counter, ratio: 0.08}
+    - {id: mechanical, label: Mechanical, ratio: 0.10}
+    - {id: restrooms_circulation, label: Restrooms and circulation, ratio: 0.09}

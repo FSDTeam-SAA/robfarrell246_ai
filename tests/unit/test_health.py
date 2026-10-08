@@ -3,7 +3,7 @@
 from fastapi.testclient import TestClient
 
 from api.main import create_app
-from tests.conftest import make_settings
+from tests.conftest import INTERNAL_SECRET, make_settings
 
 
 def test_health_is_public_and_reports_providers(client: TestClient) -> None:
@@ -18,14 +18,15 @@ def test_health_is_public_and_reports_providers(client: TestClient) -> None:
         "google_geocoding",
         "google_places",
         "google_routes",
-        "census",
+        "census_geocoder",
+        "census_acs",
         "vertex_image",
         "vertex_embedding",
         "backend_api",
         "callback_signing",
         "internal_auth",
     }
-    assert body["providers"]["internal_auth"] is True
+    assert body["providers"]["internal_auth"] == "ok"
 
 
 def test_service_starts_with_no_provider_credentials() -> None:
@@ -40,4 +41,26 @@ def test_service_starts_with_no_provider_credentials() -> None:
     with TestClient(app) as test_client:
         body = test_client.get("/health").json()
     assert body["status"] == "ok"
-    assert not any(body["providers"].values())
+    assert body["providers"]["census_geocoder"] == "ok"
+    assert all(
+        status == "not_configured"
+        for name, status in body["providers"].items()
+        if name != "census_geocoder"
+    )
+
+
+def test_unconfigured_market_provider_returns_clear_503() -> None:
+    """Development stays live while an endpoint-required provider fails with its setting hint."""
+    with TestClient(create_app(make_settings())) as test_client:
+        response = test_client.post(
+            "/v1/market/analyze",
+            json={
+                "request_id": "provider-not-configured",
+                "run_type": "landlord",
+                "project": {"address": "100 Main St", "concept_id": "coffee_shop"},
+            },
+            headers={"X-Internal-Secret": INTERNAL_SECRET},
+        )
+    assert response.status_code == 503
+    assert response.json()["errors"][0]["code"] == "provider_not_configured"
+    assert "GOOGLE_MAPS_SERVER_KEY" in response.json()["errors"][0]["message"]
