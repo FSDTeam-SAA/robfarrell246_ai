@@ -44,7 +44,7 @@ class GoogleRoutesProvider(RoutingProvider):
         if not destinations:
             return []
         if not self.is_configured:
-            raise ProviderNotConfiguredError("GOOGLE_MAPS_SERVER_KEY is not set.")
+            raise ProviderNotConfiguredError("GOOGLE_API_KEY is not set.")
         body = {
             "origins": [_waypoint(origin)],
             "destinations": [_waypoint(point) for point in destinations],

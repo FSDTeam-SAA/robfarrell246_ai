@@ -66,7 +66,6 @@ class RuntimeService:
         """Construct every dependency from settings; SDK clients are created lazily or cheaply."""
         pricing = load_pricing(settings.ai_config_dir / PRICING_FILE)
         http = build_http_client(settings)
-        credentials_path = settings.materialize_vertex_credentials()
         runtime = cls(
             settings=settings,
             pricing=pricing,
@@ -76,9 +75,7 @@ class RuntimeService:
             llm=build_llm_provider(settings, pricing),
             image=build_image_provider(settings, pricing),
             embedding=VertexEmbeddingProvider(
-                project=settings.google_cloud_project,
-                location=settings.google_cloud_location,
-                credentials_path=credentials_path,
+                api_key=settings.google_api_key.get_secret_value(),
                 model=settings.vertex_embedding_model,
                 timeout_seconds=settings.vertex_timeout_seconds,
                 pricing=pricing,
@@ -109,15 +106,12 @@ class RuntimeService:
     def provider_status(self) -> dict[str, str]:
         """Return cheap provider readiness states without making any provider calls."""
 
-        def state(configured: bool, error: str | None = None) -> str:
-            if error:
-                return "error"
+        def state(configured: bool) -> str:
             return "ok" if configured else "not_configured"
 
         census_acs = getattr(
             self.demographics, "acs_is_configured", self.demographics.is_configured
         )
-        credential_error = self.settings.vertex_credentials_error
         return {
             "anthropic": state(self.llm.is_configured),
             "google_geocoding": state(self.geocoder.is_configured),
@@ -125,8 +119,8 @@ class RuntimeService:
             "google_routes": state(self.routing.is_configured),
             "census_geocoder": state(self.demographics.is_configured),
             "census_acs": state(bool(census_acs)),
-            "vertex_image": state(self.image.is_configured, credential_error),
-            "vertex_embedding": state(self.embedding.is_configured, credential_error),
+            "vertex_image": state(self.image.is_configured),
+            "vertex_embedding": state(self.embedding.is_configured),
             "backend_api": state(self.backend.is_configured),
             "callback_signing": state(self.callbacks.is_configured),
             "internal_auth": state(
@@ -137,4 +131,3 @@ class RuntimeService:
     async def aclose(self) -> None:
         """Release network resources at shutdown."""
         await self.http.aclose()
-        self.settings.cleanup_vertex_credentials()

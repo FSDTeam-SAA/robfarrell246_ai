@@ -17,3 +17,7 @@ Settings for every spec env var; error model with code/retryable; usage collecto
 ## 2026-10-08 — VisionItForMe Phase B: AI feature and readiness completion
 
 Added market, fit, concept, cost, space-plan, report, visualization, pipeline, and in-memory async-job services with their Pydantic routes, schemas, deterministic configuration, prompts, and tests. Added production configuration aggregation, optional base64 Vertex credentials, provider readiness/deep health, 503 missing-provider behavior, live smoke PASS/FAIL hints, model-ID-free pricing defaults, and a final audit/report update. Touched: `api/`, `src/{analysis,core,integrations,llm,models,prompts,rag,services}`, `configs/visionitforme/`, `scripts/`, `tests/`, `.env.example`, `README.md`, `AI_AUDIT_REPORT.md`, `.agent/`. Verification: 104 tests, Ruff, architecture, and structure checks pass.
+
+## 2026-10-09 — Single Google API key
+
+Replaced `GOOGLE_MAPS_SERVER_KEY` and the Vertex service-account settings (`GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, `GOOGLE_APPLICATION_CREDENTIALS[_JSON]`) with one `GOOGLE_API_KEY` used by Maps providers and the Vertex image/embedding clients. Touched: `src/core/config.py`, `src/llm/`, `src/rag/embeddings/`, `src/integrations/`, `src/services/`, `api/main.py`, `tests/unit/`, `scripts/live_smoke.py`, `Dockerfile`, `.env.example`, docs, `.agent/`. Verification: 104 tests, Ruff, architecture, and structure checks pass.

@@ -22,7 +22,7 @@
 - Status: accepted
 - Decision:
   - Use the `anthropic` SDK for all text and vision work, with `output_config.format` JSON schemas and `effort` in place of temperature.
-  - Use `google-genai` (`vertexai=True`) for image editing and embeddings.
+  - Use `google-genai` (`vertexai=True`, authenticated by the shared `GOOGLE_API_KEY`) for image editing and embeddings.
   - Use plain `httpx` for the Google REST APIs and the Census APIs.
 - Context: The allowed-provider list is in the spec. Current Claude models reject forced `tool_choice` and sampling parameters.
 - Consequences: Model names come only from env. `anthropic` brings `httpx2`, while our own clients use `httpx`.

@@ -63,4 +63,4 @@ def test_unconfigured_market_provider_returns_clear_503() -> None:
         )
     assert response.status_code == 503
     assert response.json()["errors"][0]["code"] == "provider_not_configured"
-    assert "GOOGLE_MAPS_SERVER_KEY" in response.json()["errors"][0]["message"]
+    assert "GOOGLE_API_KEY" in response.json()["errors"][0]["message"]

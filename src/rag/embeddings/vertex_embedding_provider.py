@@ -22,17 +22,13 @@ class VertexEmbeddingProvider(EmbeddingProvider):
     def __init__(
         self,
         *,
-        project: str,
-        location: str,
-        credentials_path: str,
+        api_key: str,
         model: str,
         timeout_seconds: float,
         pricing: PricingTable,
         client: Any | None = None,
     ) -> None:
-        self._project = project
-        self._location = location
-        self._credentials_path = credentials_path
+        self._api_key = api_key
         self._model = model
         self._timeout = timeout_seconds
         self._pricing = pricing
@@ -40,16 +36,13 @@ class VertexEmbeddingProvider(EmbeddingProvider):
 
     @property
     def is_configured(self) -> bool:
-        return bool(self._model) and (
-            self._client is not None
-            or bool(self._project and self._location and self._credentials_path)
-        )
+        return bool(self._model) and (self._client is not None or bool(self._api_key))
 
     async def embed(self, texts: list[str], *, operation: str = "embed") -> list[list[float]]:
         if not self.is_configured:
             raise ProviderNotConfiguredError("Vertex embedding model is not configured.")
         if self._client is None:
-            self._client = build_genai_client(self._project, self._location, self._credentials_path)
+            self._client = build_genai_client(self._api_key)
         started = time.perf_counter()
         status = "ok"
 

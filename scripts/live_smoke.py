@@ -53,7 +53,7 @@ def _hint(name: str, exc: Exception) -> str:
     if "401" in message or "403" in message:
         return "check credentials, project permissions, and enabled provider APIs"
     if name.startswith("vertex"):
-        return "grant the service account Vertex AI User and verify project/location/model"
+        return "enable the Vertex AI API on the GOOGLE_API_KEY project and verify the model ID"
     return "check the provider status, credentials, and the safe error above"
 
 

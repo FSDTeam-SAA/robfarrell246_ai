@@ -29,9 +29,9 @@ class PipelineService(ModuleService):
         overrides: dict[str, Any] | None,
     ) -> str:
         """Accept or reuse an async full-analysis job for the request ID."""
-        self._require_configured(self._runtime.geocoder, "GOOGLE_MAPS_SERVER_KEY")
-        self._require_configured(self._runtime.poi, "GOOGLE_MAPS_SERVER_KEY")
-        self._require_configured(self._runtime.routing, "GOOGLE_MAPS_SERVER_KEY")
+        self._require_configured(self._runtime.geocoder, "GOOGLE_API_KEY")
+        self._require_configured(self._runtime.poi, "GOOGLE_API_KEY")
+        self._require_configured(self._runtime.routing, "GOOGLE_API_KEY")
         self._require_configured(
             self._runtime.llm,
             "ANTHROPIC_API_KEY and ANTHROPIC_MODEL",

@@ -35,8 +35,7 @@ class VisualizationService(ModuleService):
         )
         self._require_configured(
             self._runtime.image,
-            "GOOGLE_CLOUD_PROJECT, GOOGLE_CLOUD_LOCATION, "
-            "GOOGLE_APPLICATION_CREDENTIALS, and VERTEX_IMAGE_MODEL",
+            "GOOGLE_API_KEY and VERTEX_IMAGE_MODEL",
         )
         self._require_configured(
             self._runtime.callbacks,

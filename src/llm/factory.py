@@ -23,9 +23,7 @@ def build_llm_provider(settings: Settings, pricing: PricingTable) -> LLMProvider
 def build_image_provider(settings: Settings, pricing: PricingTable) -> ImageProvider:
     """Return the Vertex AI image provider; its SDK client is created lazily on first use."""
     return VertexImageProvider(
-        project=settings.google_cloud_project,
-        location=settings.google_cloud_location,
-        credentials_path=settings.materialize_vertex_credentials(),
+        api_key=settings.google_api_key.get_secret_value(),
         model=settings.vertex_image_model,
         timeout_seconds=settings.vertex_timeout_seconds,
         pricing=pricing,

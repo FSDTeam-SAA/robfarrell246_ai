@@ -37,7 +37,7 @@ class GooglePlacesProvider(POIProvider):
         self, center: GeoPoint, place_types: list[str], radius_meters: float, max_results: int
     ) -> list[PlaceResult]:
         if not self.is_configured:
-            raise ProviderNotConfiguredError("GOOGLE_MAPS_SERVER_KEY is not set.")
+            raise ProviderNotConfiguredError("GOOGLE_API_KEY is not set.")
         count = max(1, min(max_results, MAX_RESULT_COUNT))
         key = (
             round(center.lat, 5),

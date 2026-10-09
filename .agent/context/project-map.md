@@ -12,7 +12,7 @@ last_updated: 2026-10-06
 
 `src/services/` use cases: `runtime_service.py` (process-wide providers/clients/config), `execution_service.py` (common envelope, in-flight dedupe by request_id), `project_service.py` (inline project or backend fetch), `health_service.py`, `meta_service.py`.
 
-`src/llm/` `base.py` (LLMProvider, ImageProvider), `providers/anthropic_provider.py` (Claude, `output_config.format` JSON schema, prompt caching), `providers/vertex_image_provider.py` (google-genai, vertexai=True), `prompt_loader.py`, `structured_output.py` (Pydantic validation + one retry), `factory.py`.
+`src/llm/` `base.py` (LLMProvider, ImageProvider), `providers/anthropic_provider.py` (Claude, `output_config.format` JSON schema, prompt caching), `providers/vertex_image_provider.py` (google-genai, vertexai=True, API key), `prompt_loader.py`, `structured_output.py` (Pydantic validation + one retry), `factory.py`.
 
 `src/integrations/` `base.py` (Geocoding/POI/Routing/Demographics providers), `providers/` (Google Geocoding, Places New, Routes, Census), `clients/` (`http_client.py`, `backend_client.py`, `presigned_url_client.py`, `callback_client.py`), `factory.py`.
 

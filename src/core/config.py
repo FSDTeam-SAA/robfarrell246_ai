@@ -1,16 +1,11 @@
 """Central typed settings source; environment access must not occur anywhere else."""
 
-import base64
-import binascii
-import json
-import os
-import tempfile
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
 import yaml
-from pydantic import AliasChoices, Field, PrivateAttr, SecretStr, field_validator, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from src.core.exceptions import ConfigError
@@ -44,19 +39,18 @@ class Settings(BaseSettings):
     anthropic_timeout_seconds: float = Field(default=120.0, gt=0)
     anthropic_max_retries: int = Field(default=2, ge=0)
 
-    # Google Maps Platform (Geocoding, Places New, Routes).
-    google_maps_server_key: SecretStr = SecretStr("")
+    # One Google Cloud API key for Maps (Geocoding, Places New, Routes) and Vertex AI.
+    google_api_key: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias=AliasChoices("GOOGLE_API_KEY", "GOOGLE_MAPS_SERVER_KEY"),
+    )
     geocode_cache_ttl_seconds: int = Field(default=MAX_LATLNG_CACHE_SECONDS, ge=0)
     places_cache_ttl_seconds: int = Field(default=24 * 3600, ge=0)
     places_max_results: int = Field(default=20, ge=1, le=20)
     competitor_radii_miles: Annotated[list[float], NoDecode] = [0.5, 1.0, 3.0]
     competitor_drive_time_count: int = Field(default=5, ge=0, le=5)
 
-    # Google Vertex AI (images and embeddings).
-    google_cloud_project: str = ""
-    google_cloud_location: str = ""
-    google_application_credentials: str = ""
-    google_application_credentials_json: SecretStr = SecretStr("")
+    # Google Vertex AI (images and embeddings), authenticated with GOOGLE_API_KEY.
     vertex_image_model: str = ""
     vertex_embedding_model: str = ""
     vertex_timeout_seconds: float = Field(default=120.0, gt=0)
@@ -91,8 +85,6 @@ class Settings(BaseSettings):
     # Versioned YAML defaults (taxonomy, weights, cost table, zone templates, pricing).
     ai_config_dir: Path = PROJECT_ROOT / "configs" / "visionitforme"
 
-    _temporary_credentials_path: str | None = PrivateAttr(default=None)
-
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", populate_by_name=True)
 
     _split_lists = field_validator(
@@ -123,9 +115,7 @@ class Settings(BaseSettings):
         required = {
             "ANTHROPIC_API_KEY": self.anthropic_api_key.get_secret_value(),
             "ANTHROPIC_MODEL": self.anthropic_model,
-            "GOOGLE_MAPS_SERVER_KEY": self.google_maps_server_key.get_secret_value(),
-            "GOOGLE_CLOUD_PROJECT": self.google_cloud_project,
-            "GOOGLE_CLOUD_LOCATION": self.google_cloud_location,
+            "GOOGLE_API_KEY": self.google_api_key.get_secret_value(),
             "VERTEX_IMAGE_MODEL": self.vertex_image_model,
             "VERTEX_EMBEDDING_MODEL": self.vertex_embedding_model,
             "CENSUS_API_KEY": self.census_api_key.get_secret_value(),
@@ -134,61 +124,7 @@ class Settings(BaseSettings):
             "BACKEND_API_URL": self.backend_api_url,
             "BACKEND_API_TOKEN": self.backend_api_token.get_secret_value(),
         }
-        issues = [name for name, value in required.items() if not value]
-        credential_error = self.vertex_credentials_error
-        if (
-            not self.google_application_credentials
-            and not self.google_application_credentials_json.get_secret_value()
-        ):
-            issues.append("GOOGLE_APPLICATION_CREDENTIALS or GOOGLE_APPLICATION_CREDENTIALS_JSON")
-        elif credential_error:
-            issues.append(credential_error)
-        return issues
-
-    @property
-    def vertex_credentials_error(self) -> str | None:
-        """Return a safe validation error for encoded credentials, if supplied."""
-        encoded = self.google_application_credentials_json.get_secret_value()
-        if not encoded:
-            return None
-        try:
-            decoded = base64.b64decode(encoded, validate=True)
-            payload = json.loads(decoded.decode("utf-8"))
-        except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError):
-            return "GOOGLE_APPLICATION_CREDENTIALS_JSON must be base64-encoded JSON"
-        if not isinstance(payload, dict) or not payload:
-            return "GOOGLE_APPLICATION_CREDENTIALS_JSON must decode to a JSON object"
-        return None
-
-    def materialize_vertex_credentials(self) -> str:
-        """Return a service-account path, decoding container credentials only into a temp file."""
-        if self.google_application_credentials:
-            return self.google_application_credentials
-        if self._temporary_credentials_path:
-            return self._temporary_credentials_path
-        encoded = self.google_application_credentials_json.get_secret_value()
-        if not encoded:
-            return ""
-        if self.vertex_credentials_error:
-            return ""
-        try:
-            payload = base64.b64decode(encoded, validate=True)
-            fd, path = tempfile.mkstemp(prefix="visionitforme-gcp-", suffix=".json")
-            with os.fdopen(fd, "wb") as credentials_file:
-                credentials_file.write(payload)
-        except OSError as exc:
-            raise ConfigError("Could not create temporary Vertex credentials file.") from exc
-        self._temporary_credentials_path = path
-        return path
-
-    def cleanup_vertex_credentials(self) -> None:
-        """Remove the decoded service-account file when this process stops."""
-        if not self._temporary_credentials_path:
-            return
-        try:
-            Path(self._temporary_credentials_path).unlink(missing_ok=True)
-        finally:
-            self._temporary_credentials_path = None
+        return [name for name, value in required.items() if not value]
 
     def census_acs_variables(self) -> dict[str, str]:
         """Load ACS variable codes from committed, versioned service configuration."""

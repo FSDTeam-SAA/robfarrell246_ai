@@ -31,9 +31,9 @@ class MarketService(ModuleService):
             ctx = context if isinstance(context, ModuleContext) else None
             if ctx is None:  # pragma: no cover - protected by ExecutionService's contract
                 raise RuntimeError("Market execution context missing")
-            self._require_configured(self._runtime.geocoder, "GOOGLE_MAPS_SERVER_KEY")
-            self._require_configured(self._runtime.poi, "GOOGLE_MAPS_SERVER_KEY")
-            self._require_configured(self._runtime.routing, "GOOGLE_MAPS_SERVER_KEY")
+            self._require_configured(self._runtime.geocoder, "GOOGLE_API_KEY")
+            self._require_configured(self._runtime.poi, "GOOGLE_API_KEY")
+            self._require_configured(self._runtime.routing, "GOOGLE_API_KEY")
             if not bool(
                 getattr(
                     self._runtime.demographics,

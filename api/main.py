@@ -25,7 +25,7 @@ def _secrets(settings: Settings) -> list[str]:
         value.get_secret_value()
         for value in (
             settings.anthropic_api_key,
-            settings.google_maps_server_key,
+            settings.google_api_key,
             settings.census_api_key,
             settings.ai_service_internal_secret,
             settings.ai_callback_signing_secret,

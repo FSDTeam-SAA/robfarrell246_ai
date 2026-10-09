@@ -42,9 +42,7 @@ class FakeModels:
 def make_provider(results: list[Any]) -> tuple[VertexImageProvider, FakeModels]:
     models = FakeModels(results)
     provider = VertexImageProvider(
-        project="p",
-        location="us-central1",
-        credentials_path="",
+        api_key="test-google-key",
         model="test-image-model",
         timeout_seconds=5,
         pricing=PRICING,

@@ -17,20 +17,12 @@ from src.models.image_model import ImageBlob
 from src.utils.retry import retry_async
 
 logger = get_logger(__name__)
-CLOUD_PLATFORM_SCOPE = "https://www.googleapis.com/auth/cloud-platform"
 MAX_ATTEMPTS = 3
 
 
-def build_genai_client(project: str, location: str, credentials_path: str) -> genai.Client:
-    """Create a Vertex AI google-genai client using a service account file or ADC."""
-    credentials = None
-    if credentials_path:
-        from google.oauth2 import service_account
-
-        credentials = service_account.Credentials.from_service_account_file(
-            credentials_path, scopes=[CLOUD_PLATFORM_SCOPE]
-        )
-    return genai.Client(vertexai=True, project=project, location=location, credentials=credentials)
+def build_genai_client(api_key: str) -> genai.Client:
+    """Create a Vertex AI google-genai client authenticated with a Google Cloud API key."""
+    return genai.Client(vertexai=True, api_key=api_key)
 
 
 def _is_retryable(exc: Exception) -> bool:
@@ -45,17 +37,13 @@ class VertexImageProvider(ImageProvider):
     def __init__(
         self,
         *,
-        project: str,
-        location: str,
-        credentials_path: str,
+        api_key: str,
         model: str,
         timeout_seconds: float,
         pricing: PricingTable,
         client: Any | None = None,
     ) -> None:
-        self._project = project
-        self._location = location
-        self._credentials_path = credentials_path
+        self._api_key = api_key
         self._model = model
         self._timeout = timeout_seconds
         self._pricing = pricing
@@ -63,14 +51,11 @@ class VertexImageProvider(ImageProvider):
 
     @property
     def is_configured(self) -> bool:
-        return bool(self._model) and (
-            self._client is not None
-            or bool(self._project and self._location and self._credentials_path)
-        )
+        return bool(self._model) and (self._client is not None or bool(self._api_key))
 
     def _get_client(self) -> Any:
         if self._client is None:
-            self._client = build_genai_client(self._project, self._location, self._credentials_path)
+            self._client = build_genai_client(self._api_key)
         return self._client
 
     async def edit_image(self, request: ImageEditRequest) -> ImageEditResult:

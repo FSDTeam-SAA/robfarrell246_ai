@@ -37,7 +37,7 @@ def build_geocoding_provider(
 ) -> GeocodingProvider:
     return GoogleGeocodingProvider(
         http,
-        api_key=settings.google_maps_server_key.get_secret_value(),
+        api_key=settings.google_api_key.get_secret_value(),
         cache_ttl_seconds=settings.geocode_cache_ttl_seconds,
         pricing=pricing,
     )
@@ -46,7 +46,7 @@ def build_geocoding_provider(
 def build_poi_provider(settings: Settings, http: HttpClient, pricing: PricingTable) -> POIProvider:
     return GooglePlacesProvider(
         http,
-        api_key=settings.google_maps_server_key.get_secret_value(),
+        api_key=settings.google_api_key.get_secret_value(),
         cache_ttl_seconds=settings.places_cache_ttl_seconds,
         pricing=pricing,
     )
@@ -56,7 +56,7 @@ def build_routing_provider(
     settings: Settings, http: HttpClient, pricing: PricingTable
 ) -> RoutingProvider:
     return GoogleRoutesProvider(
-        http, api_key=settings.google_maps_server_key.get_secret_value(), pricing=pricing
+        http, api_key=settings.google_api_key.get_secret_value(), pricing=pricing
     )
 
 

@@ -34,9 +34,7 @@ def make_provider(results: list[Any]) -> tuple[VertexEmbeddingProvider, FakeMode
     """Build the adapter around a fake client so no live Vertex request can occur."""
     models = FakeModels(results)
     provider = VertexEmbeddingProvider(
-        project="project",
-        location="us-central1",
-        credentials_path="",
+        api_key="test-google-key",
         model="test-embedding-model",
         timeout_seconds=5,
         pricing=PRICING,

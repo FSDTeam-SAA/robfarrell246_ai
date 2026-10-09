@@ -51,7 +51,7 @@ class GoogleGeocodingProvider(GeocodingProvider):
         self, key: tuple[Any, ...], params: dict[str, str], operation: str
     ) -> GeocodeResult:
         if not self.is_configured:
-            raise ProviderNotConfiguredError("GOOGLE_MAPS_SERVER_KEY is not set.")
+            raise ProviderNotConfiguredError("GOOGLE_API_KEY is not set.")
         started = time.perf_counter()
         cached = self._cache.get(key)
         if cached is not None:
