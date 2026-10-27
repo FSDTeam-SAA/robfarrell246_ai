@@ -9,8 +9,8 @@ def test_meta_reports_versions_and_concepts(client: TestClient) -> None:
     response = client.get("/v1/meta")
     assert response.status_code == 200
     meta = MetaResponse.model_validate(response.json())
-    assert meta.config_version == "2026.10.1-placeholder"
-    assert meta.prompt_version == "2026.10.1"
+    assert meta.config_version == "2026.10.2-placeholder"
+    assert meta.prompt_version == "2026.10.2"
     assert len(meta.concepts) == 20
     assert {"coffee_shop", "quick_service_restaurant", "laundromat"} <= {
         c.id for c in meta.concepts

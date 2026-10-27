@@ -20,6 +20,7 @@ CONCEPTS_FILE = "concepts.yaml"
 WEIGHTS_FILE = "scoring_weights.yaml"
 COST_TABLE_FILE = "cost_table.yaml"
 ZONE_TEMPLATES_FILE = "zone_templates.yaml"
+PROPERTY_MATCH_FILE = "property_match.yaml"
 
 
 def _read_yaml(path: Path) -> Any:
@@ -52,6 +53,7 @@ class ConfigRegistry:
                 template_id: {"zones": zone_list}
                 for template_id, zone_list in zones.get("templates", {}).items()
             },
+            "property_match": _read_yaml(directory / PROPERTY_MATCH_FILE),
         }
         try:
             defaults = DomainConfig.model_validate(raw)
@@ -87,6 +89,8 @@ class ConfigRegistry:
                 for template_id, zones in overrides.zone_templates.items()
             }
             data["zone_templates"] = deep_merge(data["zone_templates"], zone_overrides)
+        if overrides.property_match:
+            data["property_match"] = deep_merge(data["property_match"], overrides.property_match)
         for concept in overrides.concepts or []:
             concept_id = str(concept.get("id", ""))
             base = data["concepts"].get(concept_id, {})

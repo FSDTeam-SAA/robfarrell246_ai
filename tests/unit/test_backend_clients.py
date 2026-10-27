@@ -70,6 +70,46 @@ async def test_backend_not_configured(http: HttpClient) -> None:
         await backend(http, token="").get_project("p")
 
 
+@respx.mock
+async def test_list_property_analyses_unwraps_page_without_token(http: HttpClient) -> None:
+    route = respx.get(f"{BACKEND}/property-analyses", params={"page": "2", "limit": "50"}).mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "success": True,
+                "meta": {"total": 3, "page": 2, "totalPages": 2},
+                "data": [{"_id": "a"}, "junk"],
+            },
+        )
+    )
+    page = await backend(http, token="").list_property_analyses(page=2, limit=50)
+    assert [item["_id"] for item in page.items] == ["a"]
+    assert (page.total_pages, page.total) == (2, 3)
+    assert "Authorization" not in route.calls[0].request.headers
+
+
+@respx.mock
+async def test_get_property_analysis_unwraps_data_and_maps_404(http: HttpClient) -> None:
+    respx.get(f"{BACKEND}/property-analyses/a1").mock(
+        return_value=httpx.Response(200, json={"success": True, "data": {"_id": "a1"}})
+    )
+    respx.get(f"{BACKEND}/property-analyses/gone").mock(return_value=httpx.Response(404))
+    respx.get(f"{BACKEND}/property-analyses/odd").mock(
+        return_value=httpx.Response(200, json={"success": True})
+    )
+    assert await backend(http).get_property_analysis("a1") == {"_id": "a1"}
+    with pytest.raises(NotFoundError):
+        await backend(http).get_property_analysis("gone")
+    with pytest.raises(BackendError):
+        await backend(http).get_property_analysis("odd")
+
+
+async def test_property_routes_need_base_url(http: HttpClient) -> None:
+    client = BackendClient(http, base_url="", token="", project_path="/p/{project_id}")
+    with pytest.raises(ProviderNotConfiguredError):
+        await client.list_property_analyses(page=1, limit=10)
+
+
 def presigned(http: HttpClient, max_bytes: int = 1024) -> PresignedUrlClient:
     return PresignedUrlClient(
         http, allowed_hosts=[".amazonaws.com"], allow_http=False, max_bytes=max_bytes

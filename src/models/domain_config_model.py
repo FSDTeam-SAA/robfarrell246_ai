@@ -109,6 +109,44 @@ class ZoneTemplate(BaseModel):
         return self
 
 
+class PropertyMatchWeights(BaseModel):
+    """Property-match component weights; normalized over the components a request specifies."""
+
+    category: float = Field(ge=0)
+    size: float = Field(ge=0)
+    budget: float = Field(ge=0)
+    location: float = Field(ge=0)
+    physical: float = Field(ge=0)
+    systems: float = Field(ge=0)
+    lease: float = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _positive_total(self) -> "PropertyMatchWeights":
+        if sum(self.model_dump().values()) <= 0:
+            raise ValueError("property match weights must sum to more than zero")
+        return self
+
+
+class PropertyMatchConfig(BaseModel):
+    """Weights, tolerances and tier thresholds for tenant-to-property matching."""
+
+    weights: PropertyMatchWeights
+    size_tolerance_ratio: float = Field(ge=0, le=1)
+    budget_tolerance_ratio: float = Field(ge=0, le=1)
+    match_min_score: float = Field(ge=0, le=100)
+    similar_min_score: float = Field(ge=0, le=100)
+    reference_size_ratio: float = Field(ge=0, le=1)
+    reference_budget_ratio: float = Field(ge=0, le=1)
+    move_in_ready_penalty_per_item: float = Field(ge=0, le=1)
+    unknown_credit: float = Field(ge=0, le=1)
+
+    @model_validator(mode="after")
+    def _threshold_order(self) -> "PropertyMatchConfig":
+        if self.similar_min_score > self.match_min_score:
+            raise ValueError("similar_min_score must not exceed match_min_score")
+        return self
+
+
 class DomainConfig(BaseModel):
     """All domain defaults resolved for one request."""
 
@@ -117,6 +155,7 @@ class DomainConfig(BaseModel):
     cost_profiles: dict[str, CostProfile]
     condition_multipliers: dict[str, float]
     zone_templates: dict[str, ZoneTemplate]
+    property_match: PropertyMatchConfig
 
     @model_validator(mode="after")
     def _ids_match_keys(self) -> "DomainConfig":
@@ -140,6 +179,7 @@ class ConfigOverrides(BaseModel):
     cost_profiles: dict[str, dict[str, float]] | None = None
     condition_multipliers: dict[str, float] | None = None
     zone_templates: dict[str, list[dict[str, object]]] | None = None
+    property_match: dict[str, object] | None = None
 
 
 class ResolvedConfig(BaseModel):

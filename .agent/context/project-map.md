@@ -20,6 +20,10 @@ last_updated: 2026-10-06
 
 `configs/visionitforme/` PLACEHOLDER YAML: `manifest.yaml` (config_version), `concepts.yaml`, `scoring_weights.yaml`, `provider_pricing.yaml`. `tests/` uses `tests/fakes.py` and `respx`; no live calls. `scripts/live_smoke.py` is manual only. `src/{agents,chatbot,repositories,evaluation}` are unused template folders kept for the structure check.
 
+## Property match (2026-10-27)
+
+`api/controllers/property_match_controller.py` → `src/services/property_match_service.py` (pages the backend property list, optional reference listing, Claude rationale) → `src/analysis/property_matcher.py` (deterministic weighted score, tiers, reference-derived requirements). Models in `src/models/property_model.py`; weights in `configs/visionitforme/property_match.yaml`; prompt `src/prompts/analysis/property_match_rationale.v1.jinja`.
+
 ## Phase B additions (2026-10-08)
 
 `api/controllers/analysis_controller.py` exposes market, fit, concepts, cost, space, and report modules. `api/controllers/async_controller.py` exposes visualization, pipeline, and job-status endpoints. `src/services/` now includes each analysis use case, `pipeline_service.py`, `visualization_service.py`, and process-local `job_service.py`. `src/analysis/` includes deterministic scoring, selection, costing, space allocation, and narrative-number validation. `src/models/analysis_model.py` and `job_model.py` carry typed feature outputs. The versioned config directory now includes cost, zone, and Census variable YAML; `src/prompts/analysis/` has one versioned prompt per feature.

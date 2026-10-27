@@ -94,3 +94,6 @@ class ConfigOverridesSchema(BaseModel):
     zone_templates: dict[str, list[dict[str, object]]] | None = Field(
         default=None, description="Per-request zone-template overrides"
     )
+    property_match: dict[str, object] | None = Field(
+        default=None, description="Per-request property-match weights, tolerances and thresholds"
+    )

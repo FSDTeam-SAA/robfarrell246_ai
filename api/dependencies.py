@@ -12,6 +12,7 @@ from src.services.health_service import HealthService
 from src.services.market_service import MarketService
 from src.services.meta_service import MetaService
 from src.services.pipeline_service import PipelineService
+from src.services.property_match_service import PropertyMatchService
 from src.services.report_service import ReportService
 from src.services.runtime_service import RuntimeService
 from src.services.space_plan_service import SpacePlanService
@@ -79,3 +80,8 @@ def get_visualization_service(request: Request) -> VisualizationService:
 def get_pipeline_service(request: Request) -> PipelineService:
     """Provide full asynchronous analysis orchestration."""
     return PipelineService(get_runtime(request))
+
+
+def get_property_match_service(request: Request) -> PropertyMatchService:
+    """Provide tenant-to-property matching orchestration."""
+    return PropertyMatchService(get_runtime(request))
