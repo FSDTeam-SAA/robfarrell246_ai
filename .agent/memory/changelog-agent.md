@@ -21,3 +21,7 @@ Added market, fit, concept, cost, space-plan, report, visualization, pipeline, a
 ## 2026-10-09 — Single Google API key
 
 Replaced `GOOGLE_MAPS_SERVER_KEY` and the Vertex service-account settings (`GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, `GOOGLE_APPLICATION_CREDENTIALS[_JSON]`) with one `GOOGLE_API_KEY` used by Maps providers and the Vertex image/embedding clients. Touched: `src/core/config.py`, `src/llm/`, `src/rag/embeddings/`, `src/integrations/`, `src/services/`, `api/main.py`, `tests/unit/`, `scripts/live_smoke.py`, `Dockerfile`, `.env.example`, docs, `.agent/`. Verification: 104 tests, Ruff, architecture, and structure checks pass.
+
+## 2026-10-27 — Property match
+
+Set `BACKEND_API_URL` to the deployed backend. Added `POST /v1/property-match`: BackendClient list/get for property analyses, `PropertyAnalysis`/`TenantRequirements` models, deterministic `PropertyMatcher`, `property_match.yaml` (overridable via `config_overrides.property_match`), rationale prompt, schema/controller, and tests. Bumped config_version to 2026.10.2-placeholder and prompt_version to 2026.10.2. Touched: `api/`, `src/{analysis,core,integrations,models,prompts,services}`, `configs/visionitforme/`, `tests/`, `.env.example`, `README.md`, `docs/BACKEND_CONTRACT.md`, `.agent/`. Verification: 127 tests, Ruff, architecture and structure checks pass; a live run against the backend returned the expected match/similar tiers.

@@ -1,5 +1,6 @@
 """Create the FastAPI application and register HTTP routers; no business logic belongs here."""
 
+import utils.session
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
@@ -10,6 +11,7 @@ from api.controllers import (
     async_controller,
     health_controller,
     meta_controller,
+    property_match_controller,
 )
 from api.exception_handlers import register_exception_handlers
 from api.middleware.internal_auth_middleware import InternalAuthMiddleware
@@ -68,6 +70,7 @@ def create_app(
         meta_controller.router,
         analysis_controller.router,
         async_controller.router,
+        property_match_controller.router,
     ):
         app.include_router(router)
     return app

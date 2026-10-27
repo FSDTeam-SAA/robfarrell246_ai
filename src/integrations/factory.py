@@ -77,6 +77,8 @@ def build_backend_client(settings: Settings, http: HttpClient) -> BackendClient:
         base_url=settings.backend_api_url,
         token=settings.backend_api_token.get_secret_value(),
         project_path=settings.backend_project_path,
+        property_analyses_path=settings.backend_property_analyses_path,
+        property_analysis_path=settings.backend_property_analysis_path,
     )
 
 

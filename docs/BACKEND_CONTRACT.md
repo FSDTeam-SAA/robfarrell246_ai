@@ -19,6 +19,34 @@ Status: draft, built in AI-service step 1. Items marked **ASSUMPTION** need conf
 | POST | `/v1/market/analyze`, `/v1/fit-score`, `/v1/concepts/generate`, `/v1/cost/estimate`, `/v1/space-plan`, `/v1/report/narrative` | sync | upcoming steps |
 | POST | `/v1/visualize`, `/v1/analysis/run` | async (`202 {request_id, job_id}`) | upcoming steps |
 | GET | `/v1/jobs/{job_id}` | sync | upcoming step |
+| POST | `/v1/property-match` | sync | available |
+
+### `POST /v1/property-match`
+
+Selects landlord property analyses from the backend that fit a tenant's requirements (`matches`) and near-misses (`similar`). Send `requirements`, `reference_analysis_id` ("listings similar to this one"), or both; explicit requirements override the values derived from the reference.
+
+```json
+{
+  "request_id": "pm-123",
+  "requirements": {
+    "business_category": "fitness", "locations": ["Travis County"],
+    "min_sqft": 2500, "max_sqft": 4000, "max_rent_psf_year": 32,
+    "property_types": ["vacant_space"], "conditions": ["warm_shell"], "min_ceiling_ft": 12,
+    "needs_parking": true, "needs_signage": true, "zoning_uses": ["commercial"],
+    "needs_natural_gas": false, "min_electrical_amps": 200, "needs_sprinklers": true,
+    "prefer_move_in_ready": true, "lease_types": ["nnn"], "lease_terms": ["5-10_years"],
+    "opening_timelines": ["3-6_months"], "min_landlord_contribution_usd": 20000,
+    "notes": "free text, used only by the rationale"
+  },
+  "reference_analysis_id": null,
+  "statuses": ["completed"],
+  "limit": 10,
+  "explain": true,
+  "config_overrides": { "property_match": { "match_min_score": 75 } }
+}
+```
+
+`results` holds `matches[]` and `similar[]` (each: `analysis_id`, `status`, `tier`, `score` 0-100, `subscores`, `strengths`, `gaps`, `unknowns`, `summary`, `rationale`), the effective `requirements`, `evaluated_count`, `excluded_count`, `skipped_invalid_count` and `truncated`. Scoring is deterministic (`property-match.v1`, weights in `configs/visionitforme/property_match.yaml`). A listing whose `excluded_categories` contains the tenant's category is never returned. A `match` scores at least `match_min_score` and has no gap in category, size, budget or location; anything else at or above `similar_min_score` is `similar`. The owner's name and email are never returned.
 
 ## Request fields (every module request)
 
@@ -73,6 +101,10 @@ The same shape applies whether the project is sent inline or returned by the pro
 | Purpose | Request | Configured by |
 |---|---|---|
 | Fetch a referenced project | `GET {BACKEND_API_URL}/internal/ai/projects/{project_id}` → project JSON | `BACKEND_PROJECT_PATH` |
+| List property analyses (confirmed) | `GET {BACKEND_API_URL}/property-analyses?page=&limit=` → `{meta: {totalPages}, data: [...]}` | `BACKEND_PROPERTY_ANALYSES_PATH`, `BACKEND_PAGE_SIZE`, `BACKEND_MAX_PAGES` |
+| Fetch one property analysis (confirmed) | `GET {BACKEND_API_URL}/property-analyses/{analysis_id}` → `{data: {...}}` | `BACKEND_PROPERTY_ANALYSIS_PATH` |
+
+`BACKEND_API_URL` is `https://robfarrel-backend.onrender.com/api/v1`. The property routes currently need no token; the bearer token is sent when `BACKEND_API_TOKEN` is set.
 
 The service retries `408`, `425`, `429` and `5xx` responses, plus network errors, up to `HTTP_MAX_ATTEMPTS` with backoff. A `404` becomes a `not_found` error.
 

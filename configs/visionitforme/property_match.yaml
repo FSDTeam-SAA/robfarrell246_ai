@@ -1,0 +1,24 @@
+# PLACEHOLDER tenant-to-property match settings (overridable via config_overrides.property_match).
+# weights: normalized over only the components a request actually specifies.
+# *_tolerance_ratio: how far outside the requested size/budget a space may fall before its
+#   component score reaches 0 (it then counts as a gap, so the space can only be "similar").
+# match_min_score / similar_min_score: tier thresholds on the 0-100 overall score.
+# reference_*_ratio: the size band and rent headroom derived from a reference property.
+# move_in_ready_penalty_per_item: score lost per open landlord work item when move-in-ready is preferred.
+# unknown_credit: partial credit (0-1) when the listing does not report a requested fact.
+weights:
+  category: 25
+  size: 20
+  budget: 20
+  location: 15
+  physical: 10
+  systems: 5
+  lease: 5
+size_tolerance_ratio: 0.2
+budget_tolerance_ratio: 0.15
+match_min_score: 70
+similar_min_score: 40
+reference_size_ratio: 0.2
+reference_budget_ratio: 0.15
+move_in_ready_penalty_per_item: 0.15
+unknown_credit: 0.5

@@ -31,3 +31,12 @@ Use FastAPI, Pydantic settings, and explicit interfaces without a heavy AI frame
 - Development is deliberately startable without provider credentials. Endpoint-required missing providers raise `provider_not_configured` with the setting name and map to HTTP 503; production aggregates all invalid/missing settings at startup.
 - 2026-10-09: One `GOOGLE_API_KEY` authenticates Maps (Geocoding, Places New, Routes) and Vertex AI (`genai.Client(vertexai=True, api_key=...)`, global endpoint). Service-account files, `GOOGLE_CLOUD_PROJECT/LOCATION` and base64 credential materialization were removed at the user's request; `GOOGLE_MAPS_SERVER_KEY` is still accepted as an alias. Trade-off: a leaked key exposes both Maps and Vertex spend, so restrict it by API and server IP.
 - Provider endpoint URLs remain fixed public adapter constants to avoid redirecting server-key traffic through arbitrary configuration. Credentials and models remain environment-only.
+
+## 2026-10-27 — Tenant-to-property matching
+
+- `POST /v1/property-match` reads listings from the backend (`/property-analyses`, paged up to `BACKEND_MAX_PAGES`) on every call; no caching, so results always reflect the backend.
+- Scoring is deterministic in `src/analysis/property_matcher.py`; Claude only writes rationales for returned ids (failure → `partial`). Component weights are renormalized over the components a request specifies, so unset requirements never lower a score.
+- Two tiers: `match` (>= `match_min_score`, no gap in category/size/budget/location) and `similar` (>= `similar_min_score`). An excluded category drops the listing. Unreported facts earn `unknown_credit`.
+- A null `rent_calculation_unit` is assumed to be $/SF/year and reported in `unknowns`.
+- `PropertyAnalysis` keeps only the owner's id; the backend's populated name and email are dropped at parse time.
+- The property routes are public on the backend, so they need only `BACKEND_API_URL`; the bearer token is sent when set.

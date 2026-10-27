@@ -71,6 +71,10 @@ class Settings(BaseSettings):
     backend_api_url: str = ""
     backend_api_token: SecretStr = SecretStr("")
     backend_project_path: str = "/internal/ai/projects/{project_id}"
+    backend_property_analyses_path: str = "/property-analyses"
+    backend_property_analysis_path: str = "/property-analyses/{analysis_id}"
+    backend_page_size: int = Field(default=100, ge=1, le=500)
+    backend_max_pages: int = Field(default=10, ge=1, le=100)
 
     # Jobs and outbound HTTP.
     ai_max_concurrent_jobs: int = Field(default=4, ge=1)
