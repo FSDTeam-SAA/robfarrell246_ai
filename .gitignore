@@ -1,4 +1,3 @@
-.env
 # Service-account credentials must never be committed. Add narrowly scoped exceptions only for fixtures.
 *.json
 !package.json
@@ -17,3 +16,5 @@ data/processed/*
 !data/processed/.gitkeep
 data/vector_db/*
 !data/vector_db/.gitkeep
+config.bat
+node_modules
