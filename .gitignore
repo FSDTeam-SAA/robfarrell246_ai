@@ -16,5 +16,6 @@ data/processed/*
 !data/processed/.gitkeep
 data/vector_db/*
 !data/vector_db/.gitkeep
-config.bat
 node_modules
+
+.env
