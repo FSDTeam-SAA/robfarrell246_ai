@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from pydantic_core import to_jsonable_python
+
 from src.core.exceptions import AppError
 from src.core.usage_collector import record_usage
 from src.models.envelope_model import ModuleOutcome
@@ -99,11 +101,9 @@ class PipelineService(ModuleService):
             results: dict[str, Any] = {}
 
             def collect(name: str, outcome: ModuleOutcome) -> Any:
-                value = (
-                    outcome.results.model_dump()
-                    if hasattr(outcome.results, "model_dump")
-                    else outcome.results
-                )
+                # Plain JSON for every shape (a model, a list of models such as concepts, None),
+                # because later modules read these values as dicts and the report json.dumps them.
+                value = to_jsonable_python(outcome.results)
                 results[name] = value
                 context.errors.extend(outcome.errors)
                 for usage in outcome.usage:
