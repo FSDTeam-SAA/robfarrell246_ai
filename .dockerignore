@@ -1,0 +1,29 @@
+# Secrets and local environments never go into the image
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+
+# VCS, tooling and caches
+.git/
+.github/
+.claude/
+.cursor/
+.agent/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+**/__pycache__/
+**/*.pyc
+
+# Not needed at run time
+tests/
+scripts/
+docs/
+data/
+*.md
+!README.md
+Dockerfile
+docker-compose.yml
+.dockerignore

@@ -1,6 +1,18 @@
+# Build:  docker compose build
+# Run:    docker compose up -d        (reads secrets from .env)
+# Push:   docker login && docker compose push
 services:
-  api:
-    build: .
+  ai:
+    image: tauhidhasansaa/robfarrell246-ai:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: robfarrell246-ai
     env_file: .env
     ports:
       - "8000:8000"
+    # Lets the container reach a backend running on this machine:
+    # use http://host.docker.internal:5000/api/v1 as BACKEND_API_URL in .env for local testing.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

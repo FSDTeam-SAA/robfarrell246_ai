@@ -29,3 +29,7 @@ Set `BACKEND_API_URL` to the deployed backend. Added `POST /v1/property-match`: 
 ## 2026-11-12 — total_tokens for credit burn
 
 Added `total_tokens` (computed field on `ModuleOutcome`: sum of input + output tokens over `usage[]`) to every sync response, async callback, job status and the 202 accept body (always 0). `AI_FETCH_ALLOWED_HOSTS` example now includes `res.cloudinary.com`, where the backend stores images. The NestJS backend (`robfarrel_backend`, `src/modules/ai`) consumes it to burn credits. Touched: `src/models/envelope_model.py`, `api/schemas/common_schema.py`, `api/controllers/async_controller.py`, `src/services/job_service.py`, tests, `.env.example`, `docs/BACKEND_CONTRACT.md`. Verification: 127 tests, Ruff, architecture and structure checks pass.
+
+## 2026-11-12 — Docker image
+
+Dockerfile is now multi-stage on python:3.13-slim (matches .python-version) and installs from uv.lock with `uv sync --frozen --no-dev` (uv 0.9.5); adds a /health HEALTHCHECK and proxy headers, runs as uid 10001. New .dockerignore keeps .env, .venv, tests and docs out of the image. docker-compose.yml builds/pushes `tauhidhasansaa/robfarrell246-ai:${IMAGE_TAG:-latest}` and maps host.docker.internal for a backend on the host. Verified: image builds, container /health 200 and Docker health status healthy.

@@ -18,4 +18,4 @@ data/vector_db/*
 !data/vector_db/.gitkeep
 node_modules
 
-.env
+config.bat
