@@ -84,6 +84,9 @@ class ModuleResponse(BaseModel, Generic[ResultT]):
     results: ResultT | None = None
     errors: list[ModuleErrorSchema] = []
     usage: list[UsageItem] = []
+    total_tokens: int = Field(
+        default=0, ge=0, description="Input + output tokens across usage[]; basis for credits"
+    )
     config_version: str
     prompt_version: str
 
@@ -95,5 +98,6 @@ class JobAcceptedResponse(BaseModel):
     job_id: str
     status: Literal["accepted"] = "accepted"
     usage: list[UsageItem] = []
+    total_tokens: int = Field(default=0, ge=0, description="Always 0; tokens arrive by callback")
     config_version: str
     prompt_version: str

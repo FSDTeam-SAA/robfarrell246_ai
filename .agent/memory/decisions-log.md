@@ -40,3 +40,8 @@ Use FastAPI, Pydantic settings, and explicit interfaces without a heavy AI frame
 - A null `rent_calculation_unit` is assumed to be $/SF/year and reported in `unknowns`.
 - `PropertyAnalysis` keeps only the owner's id; the backend's populated name and email are dropped at parse time.
 - The property routes are public on the backend, so they need only `BACKEND_API_URL`; the bearer token is sent when set.
+
+## 2026-11-12 — Token-based credits
+
+- The AI service reports `total_tokens` but never computes credits; the backend owns the credit formula (`AI_TOKENS_PER_CREDIT`) so pricing changes need no AI deploy.
+- `total_tokens` counts every usage record including `error` ones, because the provider billed those tokens; the backend decides not to charge failed runs.

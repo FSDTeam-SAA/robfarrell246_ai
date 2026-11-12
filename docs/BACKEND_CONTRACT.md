@@ -87,12 +87,14 @@ The same shape applies whether the project is sent inline or returned by the pro
   "usage": [{ "provider": "anthropic", "operation": "market_summary", "model": "...", "input_tokens": 0,
               "output_tokens": 0, "image_count": 0, "latency_ms": 0, "est_cost_usd": 0.0,
               "status": "ok | error | cached" }],
+  "total_tokens": 2500,
   "config_version": "2026.10.0-placeholder",
   "prompt_version": "2026.10.0"
 }
 ```
 
 - `usage[]` has one item per provider call. Cache hits are reported as `status: cached` with a cost of 0.
+- `total_tokens` is the sum of `input_tokens + output_tokens` over `usage[]` (all statuses). It is the backend's credit-burn basis: credits = ceil(total_tokens / AI_TOKENS_PER_CREDIT), charged for `completed` and `partial` runs only. The 202 accept body always reports 0; async totals arrive in the callback.
 - `est_cost_usd` is an estimate from a PLACEHOLDER pricing table. Credits are the backend's responsibility.
 - Errors that are not tied to a module (auth, a validation error before the request runs) return a non-2xx status with `{"status": "failed", "errors": [...]}`.
 

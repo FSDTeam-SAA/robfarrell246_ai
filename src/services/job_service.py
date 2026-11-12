@@ -83,6 +83,7 @@ class JobService:
                 }
             ],
             "usage": [],
+            "total_tokens": 0,
             "config_version": "unknown",
             "prompt_version": "unknown",
         }

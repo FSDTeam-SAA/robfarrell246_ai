@@ -36,6 +36,10 @@ def test_market_and_cost_contracts_return_common_envelopes(
     for body in (market.json(), cost.json()):
         assert body["status"] == "completed"
         assert body["usage"] and body["config_version"] and body["prompt_version"]
+        assert body["total_tokens"] == sum(
+            item["input_tokens"] + item["output_tokens"] for item in body["usage"]
+        )
+        assert body["total_tokens"] > 0
 
 
 def test_async_routes_accept_jobs_and_job_status_is_secret_protected(
@@ -50,10 +54,12 @@ def test_async_routes_accept_jobs_and_job_status_is_secret_protected(
     assert response.status_code == 202
     accepted = response.json()
     assert accepted["usage"] == []
+    assert accepted["total_tokens"] == 0
     assert accepted["config_version"] and accepted["prompt_version"]
     status = client.get(f"/v1/jobs/{accepted['job_id']}")
     assert status.status_code == 200
     assert status.json()["request_id"] == "pipeline-http"
+    assert "total_tokens" in status.json()
 
 
 def test_deep_health_requires_secret(client: TestClient) -> None:

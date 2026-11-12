@@ -70,6 +70,7 @@ async def job_status(
         results=result.get("results"),
         errors=result.get("errors", []),
         usage=result.get("usage", []),
+        total_tokens=result.get("total_tokens", 0),
         config_version=result.get("config_version", "pending"),
         prompt_version=result.get("prompt_version", "pending"),
     )

@@ -25,3 +25,7 @@ Replaced `GOOGLE_MAPS_SERVER_KEY` and the Vertex service-account settings (`GOOG
 ## 2026-10-27 — Property match
 
 Set `BACKEND_API_URL` to the deployed backend. Added `POST /v1/property-match`: BackendClient list/get for property analyses, `PropertyAnalysis`/`TenantRequirements` models, deterministic `PropertyMatcher`, `property_match.yaml` (overridable via `config_overrides.property_match`), rationale prompt, schema/controller, and tests. Bumped config_version to 2026.10.2-placeholder and prompt_version to 2026.10.2. Touched: `api/`, `src/{analysis,core,integrations,models,prompts,services}`, `configs/visionitforme/`, `tests/`, `.env.example`, `README.md`, `docs/BACKEND_CONTRACT.md`, `.agent/`. Verification: 127 tests, Ruff, architecture and structure checks pass; a live run against the backend returned the expected match/similar tiers.
+
+## 2026-11-12 — total_tokens for credit burn
+
+Added `total_tokens` (computed field on `ModuleOutcome`: sum of input + output tokens over `usage[]`) to every sync response, async callback, job status and the 202 accept body (always 0). `AI_FETCH_ALLOWED_HOSTS` example now includes `res.cloudinary.com`, where the backend stores images. The NestJS backend (`robfarrel_backend`, `src/modules/ai`) consumes it to burn credits. Touched: `src/models/envelope_model.py`, `api/schemas/common_schema.py`, `api/controllers/async_controller.py`, `src/services/job_service.py`, tests, `.env.example`, `docs/BACKEND_CONTRACT.md`. Verification: 127 tests, Ruff, architecture and structure checks pass.

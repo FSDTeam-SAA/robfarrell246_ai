@@ -2,7 +2,7 @@
 
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field
 
 from src.core.usage_collector import UsageRecord
 
@@ -28,3 +28,9 @@ class ModuleOutcome(BaseModel):
     usage: list[UsageRecord] = []
     config_version: str
     prompt_version: str
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def total_tokens(self) -> int:
+        """Input plus output tokens across every provider call; the backend's credit basis."""
+        return sum(item.input_tokens + item.output_tokens for item in self.usage)

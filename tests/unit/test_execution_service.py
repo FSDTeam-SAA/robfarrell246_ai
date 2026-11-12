@@ -15,7 +15,8 @@ from tests.fakes import FakeBackend
 
 async def test_completed_outcome_carries_usage_and_versions(runtime: RuntimeService) -> None:
     async def work(ctx: ModuleContext) -> dict[str, int]:
-        record_usage(UsageRecord(provider="p", operation="o"))
+        record_usage(UsageRecord(provider="p", operation="o", input_tokens=120, output_tokens=30))
+        record_usage(UsageRecord(provider="q", operation="o", output_tokens=7, status="error"))
         return {"score": 80}
 
     outcome = await ExecutionService(runtime).run(
@@ -23,7 +24,9 @@ async def test_completed_outcome_carries_usage_and_versions(runtime: RuntimeServ
     )
     assert outcome.status == "completed"
     assert outcome.results == {"score": 80}
-    assert [u.provider for u in outcome.usage] == ["p"]
+    assert [u.provider for u in outcome.usage] == ["p", "q"]
+    assert outcome.total_tokens == 157
+    assert outcome.model_dump()["total_tokens"] == 157
     assert outcome.config_version == "2026.10.2-placeholder"
     assert outcome.prompt_version == "2026.10.2"
 
