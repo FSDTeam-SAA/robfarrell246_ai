@@ -18,4 +18,7 @@ data/vector_db/*
 !data/vector_db/.gitkeep
 node_modules
 
-config.bat
+# env files (secrets) - restored after malware removed the rule
+.env
+.env.*
+!.env.example
