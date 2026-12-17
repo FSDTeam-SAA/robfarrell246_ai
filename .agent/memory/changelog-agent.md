@@ -2,7 +2,7 @@
 title: Agent session changelog
 purpose: Record agent changes and touched areas for future sessions.
 when_to_read: At session start and at the end of every task.
-last_updated: 2026-10-06
+last_updated: 2026-12-17
 ---
 # Agent Changelog
 
@@ -33,3 +33,7 @@ Added `total_tokens` (computed field on `ModuleOutcome`: sum of input + output t
 ## 2026-11-12 — Docker image
 
 Dockerfile is now multi-stage on python:3.13-slim (matches .python-version) and installs from uv.lock with `uv sync --frozen --no-dev` (uv 0.9.5); adds a /health HEALTHCHECK and proxy headers, runs as uid 10001. New .dockerignore keeps .env, .venv, tests and docs out of the image. docker-compose.yml builds/pushes `tauhidhasansaa/robfarrell246-ai:${IMAGE_TAG:-latest}` and maps host.docker.internal for a backend on the host. Verified: image builds, container /health 200 and Docker health status healthy.
+
+## 2026-12-17 — Full pipeline without a concept
+
+The async analysis never sends a `concept_id`, so the market module always failed. `PipelineService` now picks the best concept from the property facts first and uses it for the market search. When no concept fits the space the run fails with a plain reason instead of returning an empty partial result. Touched: `src/services/pipeline_service.py`, `src/analysis/concept_selector.py`, `tests/unit/test_pipeline_service.py`. The shortlist is scored with one Places search per concept, and the market search is repeated when the final concept differs, so `MarketSnapshot.competitor_concept_id` always names the concept shown. The narrative number guard compares amounts, so "$250,000" matches 250000.0. Concept rationales are a list, because structured output keeps a free-key dict empty (`PropertyMatchNarrativeOutput` in `property_model.py` still has that problem), and the lead concept carries the explained fit. Also touched: `src/services/concept_service.py`, `src/services/market_service.py`, `src/analysis/{fit_scorer,number_validator}.py`, `src/models/analysis_model.py`. Verification: 131 tests, Ruff, architecture, and structure checks pass.

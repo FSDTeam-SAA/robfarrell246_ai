@@ -75,6 +75,9 @@ class FitScorer:
     def _competition_score(concept: ConceptDefinition, market: MarketSnapshot | None) -> float:
         if market is None:
             return 50.0
+        if market.competitor_concept_id not in (None, concept.id):
+            # Those businesses compete with another concept, so this one's count is unknown.
+            return 50.0
         competitor_count = len(market.competitors)
         saturation = concept.benchmarks.competition_saturation
         return _clamp(100.0 * (1.0 - competitor_count / saturation))

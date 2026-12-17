@@ -12,6 +12,8 @@ class MarketSnapshot(BaseModel):
 
     location: GeoPoint
     formatted_address: str
+    # Concept whose competitors were searched; "" when none were, None when the caller did not say.
+    competitor_concept_id: str | None = None
     demographics: DemographicsResult | None = None
     competitors: list[PlaceResult] = Field(default_factory=list)
     routes: list[RouteResult] = Field(default_factory=list)
@@ -112,10 +114,20 @@ class FitNarrativeOutput(BaseModel):
     reasons: list[str] = Field(default_factory=list)
 
 
-class ConceptNarrativeOutput(BaseModel):
-    """Schema-bound rationales keyed only to allowed candidate IDs."""
+class ConceptRationale(BaseModel):
+    """Why one candidate suits the space."""
 
-    rationales: dict[str, str] = Field(default_factory=dict)
+    concept_id: str
+    rationale: str
+
+
+class ConceptNarrativeOutput(BaseModel):
+    """Schema-bound rationales for allowed candidate IDs.
+
+    A list, because structured output closes every object: a dict with free keys stays empty.
+    """
+
+    rationales: list[ConceptRationale] = Field(default_factory=list)
 
 
 class CostNarrativeOutput(BaseModel):

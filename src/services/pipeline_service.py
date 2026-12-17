@@ -4,7 +4,8 @@ from typing import Any
 
 from pydantic_core import to_jsonable_python
 
-from src.core.exceptions import AppError
+from src.analysis.concept_selector import ConceptSelector
+from src.core.exceptions import AppError, ValidationError
 from src.core.usage_collector import record_usage
 from src.models.envelope_model import ModuleOutcome
 from src.services.concept_service import ConceptService
@@ -110,20 +111,45 @@ class PipelineService(ModuleService):
                     record_usage(usage)
                 return value
 
+            # The market search needs a concept to know which businesses compete, so without a
+            # requested one the best match on the property facts alone is used.
+            resolved_project = await self._project(project, project_ref_id)
+            market_concept_id = concept_id or resolved_project.concept_id
+            if not market_concept_id:
+                selector = ConceptSelector()
+                best = selector.select(project=resolved_project, config=context.config, limit=1)
+                if not best:
+                    raise ValidationError(
+                        selector.no_match_reason(project=resolved_project, config=context.config),
+                        module="concepts",
+                    )
+                market_concept_id = best[0].concept_id
             market_outcome = await MarketService(self._runtime).run(
                 **common,
-                concept_id=concept_id,
+                concept_id=market_concept_id,
             )
             market = collect("market", market_outcome)
             concept_outcome = await ConceptService(self._runtime).run(
                 **common, market_snapshot=market
             )
             concepts = collect("concepts", concept_outcome) or []
-            chosen_id = concept_id or (concepts[0].get("concept_id") if concepts else None)
+            chosen_id = concept_id or (
+                concepts[0].get("concept_id") if concepts else market_concept_id
+            )
+            if market and chosen_id != market_concept_id:
+                # Market facts can change the ranking; show the competitors of the final concept.
+                market_outcome = await MarketService(self._runtime).run(
+                    **common, concept_id=chosen_id
+                )
+                if market_outcome.results is not None:
+                    market = collect("market", market_outcome)
             fit_outcome = await FitScoreService(self._runtime).run(
                 **common, concept_id=chosen_id, market_snapshot=market
             )
-            collect("fit_score", fit_outcome)
+            fit = collect("fit_score", fit_outcome)
+            if fit and concepts and concepts[0].get("concept_id") == chosen_id:
+                # Same score, now with its written strengths and risks.
+                concepts[0]["fit"] = fit
             cost_outcome = await CostService(self._runtime).run(**common, concept_id=chosen_id)
             collect("cost", cost_outcome)
             space_outcome = await SpacePlanService(self._runtime).run(

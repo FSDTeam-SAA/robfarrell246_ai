@@ -3,7 +3,10 @@
 import json
 from typing import Any
 
+from src.analysis.concept_selector import ConceptSelector
 from src.llm.base import LLMRequest
+from src.models.geo_model import GeoPoint, PlaceResult
+from src.models.project_model import Project
 from src.services.pipeline_service import PipelineService
 from src.services.runtime_service import RuntimeService
 
@@ -20,7 +23,7 @@ PROJECT = {
 
 NARRATIVES: dict[str, dict[str, Any]] = {
     "market_summary": {"summary": "Market facts are available."},
-    "concept_rationale": {"rationales": {}},
+    "concept_rationale": {"rationales": []},
     "fit_explanation": {"strengths": ["Good access."]},
     "cost_drivers": {"drivers": ["The configured profile drives the range."]},
     "space_workflow": {"workflow_notes": ["Keep the bar near the entrance."]},
@@ -58,5 +61,72 @@ async def test_pipeline_without_concept_id_picks_top_concept_and_writes_report(
     assert isinstance(results["concepts"][0], dict)
     chosen = results["concepts"][0]["concept_id"]
     assert results["fit_score"]["concept_id"] == chosen
+    assert results["concepts"][0]["fit"]["strengths"] == ["Good access."]
     assert results["report"]["executive_summary"]
     json.dumps(outcome.model_dump())
+    # Every part arrives, market included, although no concept was requested.
+    assert outcome.errors == []
+    assert outcome.status == "completed"
+    assert all(
+        results[name] for name in ("market", "fit_score", "cost", "space_plan", "report")
+    )
+
+
+async def test_pipeline_scores_every_concept_against_its_own_competitors(
+    runtime: RuntimeService,
+) -> None:
+    runtime.llm.responses = _narrative  # type: ignore[attr-defined]
+    first = ConceptSelector().select(
+        project=Project.model_validate(PROJECT), config=runtime.config_registry.resolve(None)
+    )[0]
+    crowded = runtime.config_registry.resolve(None).config.concepts[first.concept_id]
+    searched: list[list[str]] = []
+
+    async def search(
+        point: GeoPoint, included_types: list[str], radius_meters: float, max_results: int = 20
+    ) -> list[PlaceResult]:
+        searched.append(included_types)
+        if included_types != crowded.google_place_types:
+            return []
+        return [PlaceResult(place_id=str(i), name="Rival", location=point) for i in range(20)]
+
+    runtime.poi.search_nearby = search  # type: ignore[method-assign]
+    outcome = await PipelineService(runtime).run(
+        request_id="pipeline-competitors",
+        project=PROJECT,
+        project_ref_id=None,
+        concept_id=None,
+        overrides=None,
+    )
+
+    results = outcome.results
+    chosen = results["concepts"][0]
+    scores = {
+        item["concept_id"]: item["fit"]["subscores"]["competition"] for item in results["concepts"]
+    }
+    assert scores.pop(first.concept_id, 0) == 0
+    assert set(scores.values()) == {100}
+    assert chosen["concept_id"] != first.concept_id
+    # The competitors shown and the final score belong to the concept that was chosen.
+    assert results["market"]["competitor_concept_id"] == chosen["concept_id"]
+    assert results["market"]["competitors"] == []
+    assert results["fit_score"]["overall_score"] == chosen["score"]
+
+
+async def test_pipeline_fails_with_a_reason_when_no_concept_fits(
+    runtime: RuntimeService,
+) -> None:
+    runtime.llm.responses = _narrative  # type: ignore[attr-defined]
+    outcome = await PipelineService(runtime).run(
+        request_id="pipeline-too-small",
+        project={**PROJECT, "sqft": 48},
+        project_ref_id=None,
+        concept_id=None,
+        overrides=None,
+    )
+
+    assert outcome.status == "failed"
+    assert outcome.results is None
+    assert outcome.usage == []
+    assert [error.module for error in outcome.errors] == ["concepts"]
+    assert "48 sq ft" in outcome.errors[0].message

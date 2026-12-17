@@ -2,10 +2,14 @@
 
 from types import SimpleNamespace
 
+import pytest
+
 from src.analysis.concept_selector import ConceptSelector
 from src.analysis.cost_estimator import CostEstimator
 from src.analysis.fit_scorer import FitScorer
+from src.analysis.number_validator import validate_narrative_numbers
 from src.analysis.space_planner import SpacePlanner
+from src.core.exceptions import LLMOutputError
 from src.models.project_model import Project
 from src.services.concept_service import ConceptService
 from src.services.cost_service import CostService
@@ -108,7 +112,7 @@ async def test_fit_concepts_cost_space_and_report_services(runtime: RuntimeServi
             "risks": [],
             "reasons": ["Score is supplied."],
         },
-        {"rationales": {"coffee_shop": "Fits the supplied facts."}},
+        {"rationales": [{"concept_id": "coffee_shop", "rationale": "Fits the supplied facts."}]},
         {"drivers": ["The configured profile drives the range."]},
         {"workflow_notes": ["Validate dimensions with a designer."]},
         {
@@ -170,6 +174,13 @@ async def test_report_rejects_invented_numbers_with_safe_fallback(runtime: Runti
     )
     assert outcome.status == "partial"
     assert outcome.results.executive_summary.startswith("Narrative unavailable")
+
+
+def test_number_guard_compares_amounts_not_spelling() -> None:
+    allowed = {"262500.0", "0.25", "1441"}
+    validate_narrative_numbers(["$262,500 for 1,441 people", {"weight": "25%"}], allowed)
+    with pytest.raises(LLMOutputError):
+        validate_narrative_numbers("$262,501", allowed)
 
 
 async def test_space_plan_floor_plan_observations_are_low_confidence(

@@ -88,6 +88,7 @@ class MarketService(ModuleService):
             snapshot = MarketSnapshot(
                 location=point,
                 formatted_address=formatted_address,
+                competitor_concept_id=selected_concept.id if counts else "",
                 demographics=demographics,
                 competitors=competitors,
                 routes=routes,

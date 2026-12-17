@@ -51,6 +51,28 @@ class ConceptSelector:
         )[:limit]
 
     @staticmethod
+    def no_match_reason(*, project: Project, config: ResolvedConfig) -> str:
+        """Explain in plain words why ``select`` returned nothing for this space."""
+        concepts = [
+            concept
+            for concept in config.config.concepts.values()
+            if concept.id not in project.excluded_concept_ids
+        ]
+        if project.sqft is not None and concepts:
+            smallest = min(concept.min_sqft for concept in concepts)
+            largest = max(concept.max_sqft for concept in concepts)
+            if not smallest <= project.sqft <= largest:
+                return (
+                    f"No tenant concept fits a {project.sqft:,.0f} sq ft space. Supported sizes "
+                    f"are {smallest:,.0f} to {largest:,.0f} sq ft. Check the square footage and "
+                    "run the analysis again."
+                )
+        return (
+            "No tenant concept fits this space. Check the square footage, ceiling height, "
+            "electrical service and plumbing answers, then run the analysis again."
+        )
+
+    @staticmethod
     def _passes_hard_filters(project: Project, concept: ConceptDefinition) -> bool:
         req = concept.requirements
         if project.sqft is not None and not concept.min_sqft <= project.sqft <= concept.max_sqft:
