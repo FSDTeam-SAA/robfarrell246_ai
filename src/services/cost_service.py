@@ -3,7 +3,7 @@
 import json
 
 from src.analysis.cost_estimator import CostEstimator
-from src.analysis.number_validator import NUMBER_PATTERN, validate_narrative_numbers
+from src.analysis.number_validator import allowed_numbers, validate_narrative_numbers
 from src.core.exceptions import AppError, LLMOutputError
 from src.llm.structured_output import StructuredOutputRunner
 from src.models.analysis_model import CostEstimateResult, CostNarrativeOutput
@@ -34,10 +34,8 @@ class CostService(ModuleService):
                 project=resolved_project, concept=concept, config=ctx.config
             )
             payload = result.model_dump()
-            allowed = {
-                token.replace(",", "").lstrip("$")
-                for token in NUMBER_PATTERN.findall(json.dumps(payload))
-            }
+            allowed = allowed_numbers(json.dumps(payload))
+            rejection: LLMOutputError | None = None
             for _ in range(2):
                 try:
                     runner = StructuredOutputRunner(
@@ -54,15 +52,16 @@ class CostService(ModuleService):
                     validate_narrative_numbers(narrative.model_dump(), allowed)
                     result.drivers = narrative.drivers
                     return result
-                except LLMOutputError:
+                except LLMOutputError as exc:
+                    rejection = exc
                     continue
                 except AppError as exc:
                     ctx.add_error(exc, "cost_drivers")
                     return result
             ctx.add_error(
                 LLMOutputError(
-                    "Cost explanation contained unsupported dollar figures; "
-                    "deterministic drivers retained.",
+                    "Cost explanation rejected; deterministic drivers retained. "
+                    f"Last reason: {rejection.message if rejection else 'unknown'}",
                     retryable=False,
                 ),
                 "cost_drivers",

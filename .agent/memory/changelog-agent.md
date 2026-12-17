@@ -33,3 +33,11 @@ Added `total_tokens` (computed field on `ModuleOutcome`: sum of input + output t
 ## 2026-11-12 — Docker image
 
 Dockerfile is now multi-stage on python:3.13-slim (matches .python-version) and installs from uv.lock with `uv sync --frozen --no-dev` (uv 0.9.5); adds a /health HEALTHCHECK and proxy headers, runs as uid 10001. New .dockerignore keeps .env, .venv, tests and docs out of the image. docker-compose.yml builds/pushes `tauhidhasansaa/robfarrell246-ai:${IMAGE_TAG:-latest}` and maps host.docker.internal for a backend on the host. Verified: image builds, container /health 200 and Docker health status healthy.
+
+## 2026-12-17 — Full analysis: market and narrative fixes
+
+`analysis_run` now runs market for the top-ranked concept when neither the request nor the project names one (before, market always failed with `concept_id is required`). The narrative number guardrail compares values instead of spellings: `allowed_numbers()` canonicalizes (122500.0 == $122,500), allows 0–2 dp roundings and `N%` for supplied ratios; cost and report used to reject every Claude answer because floats dumped as `122500.0`. Their final error now carries the last rejection reason. Touched: `src/analysis/number_validator.py`, `src/services/{pipeline,cost,report}_service.py`, `tests/unit/test_number_validator.py`, `tests/unit/test_pipeline_service.py`. Verification: 137 tests, Ruff, architecture and structure checks pass; a live run on a project without a concept returned market and a real report narrative.
+
+## 2026-12-17 — Census tract fallback
+
+`CensusDemographicsProvider` asks the Census Geocoder once with an 8 s timeout; on a timeout, connection error or HTTP error it reads the 2020 block FIPS from the FCC Area API (`geo.fcc.gov/api/census/area`) and uses its first 11 digits as state/county/tract for ACS. "No tract" (non-US) still raises NotFound without the fallback. Touched: `src/integrations/providers/census_demographics_provider.py`, `tests/unit/test_geo_providers.py`. Verification: 138 tests, Ruff, architecture and structure checks pass; live run during a Census Geocoder outage returned tract and county ACS data and the full analysis completed.

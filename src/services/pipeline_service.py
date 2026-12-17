@@ -110,16 +110,30 @@ class PipelineService(ModuleService):
                     record_usage(usage)
                 return value
 
-            market_outcome = await MarketService(self._runtime).run(
-                **common,
-                concept_id=concept_id,
-            )
-            market = collect("market", market_outcome)
+            # Market searches competitors of one concept, so it needs a concept id. Without
+            # one from the caller or the project, rank concepts first, then study the top one.
+            known_id = concept_id
+            if not known_id:
+                try:
+                    known_id = (await self._project(project, project_ref_id)).concept_id
+                except AppError:
+                    pass  # each module resolves the project again and reports its own error
+            market: Any = None
+            if known_id:
+                market = collect(
+                    "market",
+                    await MarketService(self._runtime).run(**common, concept_id=known_id),
+                )
             concept_outcome = await ConceptService(self._runtime).run(
                 **common, market_snapshot=market
             )
             concepts = collect("concepts", concept_outcome) or []
-            chosen_id = concept_id or (concepts[0].get("concept_id") if concepts else None)
+            chosen_id = known_id or (concepts[0].get("concept_id") if concepts else None)
+            if not known_id:
+                market = collect(
+                    "market",
+                    await MarketService(self._runtime).run(**common, concept_id=chosen_id),
+                )
             fit_outcome = await FitScoreService(self._runtime).run(
                 **common, concept_id=chosen_id, market_snapshot=market
             )

@@ -14,3 +14,5 @@ last_updated: 2026-10-06
 - Real provider smoke checks still require approved production keys, the four Google APIs enabled for `GOOGLE_API_KEY`, and the backend callback endpoint. The code path is verified with fakes only until those are available.
 - Property-match vocabularies (categories, conditions, rent units, lease types) are matched by normalized string equality against the values seen in the backend sample; synonyms do not match. Location matching is text-only against address/suite/state_county (the backend sends no city or coordinates).
 - The backend's 404 for an unknown property analysis returns a stack trace in its body (backend-side issue; the AI service discards the body).
+- The US Census Geocoder (`geocoding.geo.census.gov`) sometimes does not answer; the provider then falls back to the FCC Area API for the tract (added 2026-12-17). If both fail, market has no demographics and the run is `partial`.
+- Google Places (New) Nearby Search returns at most 20 results (`PLACES_MAX_RESULTS`), so competitor counts per radius cap at 20 in dense areas.

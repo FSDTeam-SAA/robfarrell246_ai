@@ -58,5 +58,8 @@ async def test_pipeline_without_concept_id_picks_top_concept_and_writes_report(
     assert isinstance(results["concepts"][0], dict)
     chosen = results["concepts"][0]["concept_id"]
     assert results["fit_score"]["concept_id"] == chosen
+    # Market runs for the top concept instead of failing for lack of a concept id.
+    assert results["market"] is not None
+    assert [error for error in outcome.errors if error.module == "market"] == []
     assert results["report"]["executive_summary"]
     json.dumps(outcome.model_dump())

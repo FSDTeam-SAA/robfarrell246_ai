@@ -3,7 +3,7 @@
 import json
 from typing import Any
 
-from src.analysis.number_validator import NUMBER_PATTERN, validate_narrative_numbers
+from src.analysis.number_validator import allowed_numbers, validate_narrative_numbers
 from src.core.exceptions import AppError, LLMOutputError
 from src.llm.structured_output import StructuredOutputRunner
 from src.models.analysis_model import ReportNarrative
@@ -31,9 +31,8 @@ class ReportService(ModuleService):
             # Resolve project ownership even though the narrative may be precomputed.
             await self._project(project, project_ref_id)
             payload = json.dumps(report_inputs, sort_keys=True)
-            allowed = {
-                token.replace(",", "").lstrip("$") for token in NUMBER_PATTERN.findall(payload)
-            }
+            allowed = allowed_numbers(payload)
+            rejection: LLMOutputError | None = None
             for _ in range(2):
                 try:
                     narrative = await StructuredOutputRunner(
@@ -47,7 +46,8 @@ class ReportService(ModuleService):
                     )
                     validate_narrative_numbers(narrative.model_dump(), allowed)
                     return narrative
-                except LLMOutputError:
+                except LLMOutputError as exc:
+                    rejection = exc
                     continue
                 except AppError as exc:
                     ctx.add_error(exc, "report_narrative")
@@ -56,7 +56,8 @@ class ReportService(ModuleService):
             if not ctx.errors or ctx.errors[-1].module != "report_narrative":
                 ctx.add_error(
                     LLMOutputError(
-                        "Report narrative introduced unsupported numbers; safe fallback returned.",
+                        "Report narrative rejected; safe fallback returned. "
+                        f"Last reason: {rejection.message if rejection else 'unknown'}",
                         retryable=False,
                     ),
                     "report_narrative",

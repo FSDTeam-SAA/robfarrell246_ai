@@ -14,6 +14,7 @@ from src.core.usage_collector import usage_scope
 from src.integrations.clients.http_client import HttpClient
 from src.integrations.providers.census_demographics_provider import (
     ACS_URL,
+    FCC_AREA_URL,
     GEOCODER_URL,
     CensusDemographicsProvider,
 )
@@ -273,3 +274,27 @@ async def test_census_invalid_key_has_clear_error(http: HttpClient) -> None:
     )
     with pytest.raises(ProviderError, match="Census ACS rejected the request: invalid key"):
         await provider.demographics(CENTER)
+
+
+@respx.mock
+async def test_census_falls_back_to_fcc_tract_when_geocoder_times_out(http: HttpClient) -> None:
+    geocoder = respx.get(GEOCODER_URL).mock(side_effect=httpx.ReadTimeout("slow"))
+    respx.get(FCC_AREA_URL).mock(
+        return_value=httpx.Response(200, json={"results": [{"block_fips": "484530014013001"}]})
+    )
+    header = ["NAME", "B01003_001E", "B19013_001E", "B01002_001E", "B11001_001E", "B19301_001E"]
+    acs_route = respx.get(ACS_URL.format(year=2024)).mock(
+        return_value=httpx.Response(
+            200, json=[header, ["x", "5000", "90000", "33", "2500", "50000"]]
+        )
+    )
+    provider = CensusDemographicsProvider(
+        http, api_key="ck", acs_year=2024, benchmark="b", vintage="v", acs_variables=ACS_VARIABLES
+    )
+    result = await provider.demographics(CENTER)
+    assert geocoder.call_count == 1  # one short try, no retries, before the fallback
+    assert (result.state_fips, result.county_fips, result.tract_fips) == ("48", "453", "001401")
+    assert result.tract_geoid == "48453001401"
+    assert result.tract.total_population == 5000
+    tract_call = next(c for c in acs_route.calls if c.request.url.params["for"].startswith("tract"))
+    assert tract_call.request.url.params.get_list("in") == ["state:48", "county:453"]
