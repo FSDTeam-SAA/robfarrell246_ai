@@ -62,6 +62,9 @@ async def test_pipeline_without_concept_id_picks_top_concept_and_writes_report(
     chosen = results["concepts"][0]["concept_id"]
     assert results["fit_score"]["concept_id"] == chosen
     assert results["concepts"][0]["fit"]["strengths"] == ["Good access."]
+    # Market runs for the top concept instead of failing for lack of a concept id.
+    assert results["market"] is not None
+    assert [error for error in outcome.errors if error.module == "market"] == []
     assert results["report"]["executive_summary"]
     json.dumps(outcome.model_dump())
     # Every part arrives, market included, although no concept was requested.

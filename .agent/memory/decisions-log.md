@@ -45,3 +45,8 @@ Use FastAPI, Pydantic settings, and explicit interfaces without a heavy AI frame
 
 - The AI service reports `total_tokens` but never computes credits; the backend owns the credit formula (`AI_TOKENS_PER_CREDIT`) so pricing changes need no AI deploy.
 - `total_tokens` counts every usage record including `error` ones, because the provider billed those tokens; the backend decides not to charge failed runs.
+
+## 2026-12-17 — Pipeline order and number guardrail
+
+- Without a caller or project concept, the pipeline ranks concepts without market data, then runs market for the top concept and scores fit with it. Ranking therefore ignores demographics and competition in that case (as it effectively did before, when market failed).
+- The number guardrail allows a supplied value in any spelling, rounded to 0–2 decimals, or a supplied ratio as a percentage. Rounding the input is not a new fact; anything else is still rejected.
