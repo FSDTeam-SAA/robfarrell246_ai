@@ -104,6 +104,17 @@ async def test_get_property_analysis_unwraps_data_and_maps_404(http: HttpClient)
         await backend(http).get_property_analysis("odd")
 
 
+@respx.mock
+async def test_malformed_property_analysis_id_is_not_found(http: HttpClient) -> None:
+    """The backend answers 400 for an id that is not a listing id; projects keep 400 as an error."""
+    respx.get(f"{BACKEND}/property-analyses/string").mock(return_value=httpx.Response(400))
+    respx.get(f"{BACKEND}/internal/ai/projects/bad").mock(return_value=httpx.Response(400))
+    with pytest.raises(NotFoundError, match="'string' was not found"):
+        await backend(http).get_property_analysis("string")
+    with pytest.raises(BackendError):
+        await backend(http).get_project("bad")
+
+
 async def test_property_routes_need_base_url(http: HttpClient) -> None:
     client = BackendClient(http, base_url="", token="", project_path="/p/{project_id}")
     with pytest.raises(ProviderNotConfiguredError):

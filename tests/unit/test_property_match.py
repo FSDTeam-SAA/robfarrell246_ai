@@ -31,9 +31,10 @@ def _rationales(request: LLMRequest) -> dict[str, Any]:
     """Answer with one rationale per property id found in the rendered prompt."""
     payload = json.loads(request.user_prompt.split("INPUT DATA:")[1])
     return {
-        "rationales": {
-            item["analysis_id"]: f"Why {item['analysis_id']}." for item in payload["properties"]
-        }
+        "rationales": [
+            {"analysis_id": item["analysis_id"], "rationale": f"Why {item['analysis_id']}."}
+            for item in payload["properties"]
+        ]
     }
 
 
@@ -64,6 +65,22 @@ def test_requirements_return_matches_and_similar(
     assert backend.pages_requested == [1, 2, 3]
     assert "landlord@example.com" not in response.text
     assert body["usage"][0]["operation"] == "property_match_rationale"
+
+
+def test_rationale_schema_is_a_closed_list_not_a_free_key_dict(
+    client: TestClient, runtime: RuntimeService
+) -> None:
+    """Structured output closes every object, so rationales keyed by id would always be empty."""
+    _use(runtime, LISTINGS)
+    runtime.llm.responses = _rationales  # type: ignore[attr-defined]
+    body = client.post(
+        "/v1/property-match",
+        json={"request_id": "pm-schema", "requirements": {"business_category": "fitness"}},
+    ).json()
+    schema = runtime.llm.requests[-1].json_schema  # type: ignore[attr-defined]
+    assert schema["properties"]["rationales"]["type"] == "array"
+    returned = body["results"]["matches"] + body["results"]["similar"]
+    assert returned and all(item["rationale"] for item in returned)
 
 
 def test_reference_mode_excludes_reference_and_uses_its_profile(

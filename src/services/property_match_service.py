@@ -157,12 +157,13 @@ class PropertyMatchService(ModuleService):
                 task_template="analysis/property_match_rationale.v1.jinja",
                 context={"input_json": json.dumps(payload)},
             )
-            unexpected = set(narrative.rationales) - allowed_ids
+            rationales = {item.analysis_id: item.rationale for item in narrative.rationales}
+            unexpected = set(rationales) - allowed_ids
             if unexpected:
                 raise LLMOutputError(
                     "Property rationale returned ids outside the ranked list.", retryable=True
                 )
             for item in ranked:
-                item.rationale = narrative.rationales.get(item.analysis_id)
+                item.rationale = rationales.get(item.analysis_id)
         except AppError as exc:
             ctx.add_error(exc, "property_match_rationale")

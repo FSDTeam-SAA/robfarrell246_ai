@@ -79,7 +79,14 @@ class BackendClient:
     async def get_property_analysis(self, analysis_id: str) -> dict[str, Any]:
         """Fetch one property analysis by id (the `data` object of the backend response)."""
         path = self._property_analysis_path.format(analysis_id=quote(analysis_id, safe=""))
-        body = await self._get_json(path, require_token=False)
+        missing = (
+            f"Property analysis '{analysis_id}' was not found on the backend; "
+            "use the _id of a listing from the backend property list."
+        )
+        # The backend answers 400 (not 404) when the id is not a valid listing id.
+        body = await self._get_json(
+            path, require_token=False, missing_statuses=(400, 404), missing_message=missing
+        )
         data = body.get("data")
         if not isinstance(data, dict):
             raise BackendError(
@@ -88,7 +95,13 @@ class BackendClient:
         return data
 
     async def _get_json(
-        self, path: str, *, params: dict[str, Any] | None = None, require_token: bool = True
+        self,
+        path: str,
+        *,
+        params: dict[str, Any] | None = None,
+        require_token: bool = True,
+        missing_statuses: tuple[int, ...] = (404,),
+        missing_message: str = "Referenced backend resource was not found.",
     ) -> dict[str, Any]:
         if not self._base_url:
             raise ProviderNotConfiguredError("PROVIDER_NOT_CONFIGURED: set BACKEND_API_URL.")
@@ -106,8 +119,8 @@ class BackendClient:
                 params=params,
             )
         except HttpStatusError as exc:
-            if exc.status_code == 404:
-                raise NotFoundError("Referenced backend resource was not found.") from exc
+            if exc.status_code in missing_statuses:
+                raise NotFoundError(missing_message) from exc
             raise BackendError(exc.message, provider=SERVICE, retryable=exc.retryable) from exc
         try:
             body = response.json()

@@ -46,7 +46,7 @@ Selects landlord property analyses from the backend that fit a tenant's requirem
 }
 ```
 
-`results` holds `matches[]` and `similar[]` (each: `analysis_id`, `status`, `tier`, `score` 0-100, `subscores`, `strengths`, `gaps`, `unknowns`, `summary`, `rationale`), the effective `requirements`, `evaluated_count`, `excluded_count`, `skipped_invalid_count` and `truncated`. Scoring is deterministic (`property-match.v1`, weights in `configs/visionitforme/property_match.yaml`). A listing whose `excluded_categories` contains the tenant's category is never returned. A `match` scores at least `match_min_score` and has no gap in category, size, budget or location; anything else at or above `similar_min_score` is `similar`. The owner's name and email are never returned.
+`results` holds `matches[]` and `similar[]` (each: `analysis_id`, `status`, `tier`, `score` 0-100, `subscores`, `strengths`, `gaps`, `unknowns`, `summary`, `rationale`), the effective `requirements`, `evaluated_count`, `excluded_count`, `skipped_invalid_count` and `truncated`. Scoring is deterministic (`property-match.v1`, weights in `configs/visionitforme/property_match.yaml`). A listing whose `excluded_categories` contains the tenant's category is never returned. A `match` scores at least `match_min_score` and has no gap in category, size, budget or location; anything else at or above `similar_min_score` is `similar`. The owner's name and email are never returned. With `explain: true` every returned item carries a `rationale` (if Claude fails the run is `partial` and `rationale` is `null`). An unknown or malformed `reference_analysis_id` gives `status: failed` with error code `not_found`.
 
 ## Request fields (every module request)
 

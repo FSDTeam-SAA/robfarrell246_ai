@@ -61,7 +61,11 @@ class PropertyMatchRequest(BaseModel):
         default=None,
         max_length=64,
         pattern=ANALYSIS_ID_PATTERN,
-        description="Find listings similar to this one; explicit requirements override it",
+        description=(
+            "Find listings similar to this one; explicit requirements override it. "
+            "Must be the _id of an existing backend property analysis (24 hex characters); "
+            "leave it out to match by requirements only."
+        ),
     )
     statuses: list[str] | None = Field(
         default=None, max_length=10, description="Only consider these statuses, e.g. completed"

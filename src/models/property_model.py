@@ -195,10 +195,20 @@ class PropertyMatch(BaseModel):
     rationale: str | None = None
 
 
-class PropertyMatchNarrativeOutput(BaseModel):
-    """Schema-bound rationales keyed only to the returned analysis ids."""
+class PropertyRationale(BaseModel):
+    """Why one returned property is a match or only similar."""
 
-    rationales: dict[str, str] = Field(default_factory=dict)
+    analysis_id: str
+    rationale: str
+
+
+class PropertyMatchNarrativeOutput(BaseModel):
+    """Schema-bound rationales for the returned analysis ids.
+
+    A list, because structured output closes every object: a dict with free keys stays empty.
+    """
+
+    rationales: list[PropertyRationale] = Field(default_factory=list)
 
 
 class PropertyMatchResult(BaseModel):
