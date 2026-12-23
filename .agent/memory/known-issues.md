@@ -2,7 +2,7 @@
 title: Known issues
 purpose: Preserve active gotchas, TODOs, and technical debt.
 when_to_read: At session start and before changing affected areas.
-last_updated: 2026-10-06
+last_updated: 2026-12-23
 ---
 # Known Issues
 
@@ -16,3 +16,4 @@ last_updated: 2026-10-06
 - The backend's 404 for an unknown property analysis returns a stack trace in its body (backend-side issue; the AI service discards the body).
 - The US Census Geocoder (`geocoding.geo.census.gov`) sometimes does not answer; the provider then falls back to the FCC Area API for the tract (added 2026-12-17). If both fail, market has no demographics and the run is `partial`.
 - Google Places (New) Nearby Search returns at most 20 results (`PLACES_MAX_RESULTS`), so competitor counts per radius cap at 20 in dense areas.
+- SECURITY (open, 2026-12-23): `main` is repeatedly re-infected by force-pushes that replace the tip commit with a look-alike (same message, author, date). The payload is a file under `api/utils/` (seen as `session.py`, `transport.py`, `net.py`) imported at the top of `api/main.py`; it reads JavaScript from an Ethereum transaction and runs it with `node`. The same push removes `.env` / `.env.*` from `.gitignore` and adds `config.bat`. `api/utils/` is not part of this project: never keep it, never run the app while `api/main.py` imports `utils.*`. If `git pull` reports a forced update or diverged history on `main`, compare trees before merging. Not fixed until the pushing account or machine is found and force-pushes to `main` are blocked.

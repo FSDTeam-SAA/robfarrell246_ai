@@ -2,7 +2,7 @@
 title: Agent session changelog
 purpose: Record agent changes and touched areas for future sessions.
 when_to_read: At session start and at the end of every task.
-last_updated: 2026-12-17
+last_updated: 2026-12-23
 ---
 # Agent Changelog
 
@@ -45,3 +45,7 @@ The async analysis never sends a `concept_id`, so the market module always faile
 ## 2026-12-17 — Census tract fallback
 
 `CensusDemographicsProvider` asks the Census Geocoder once with an 8 s timeout; on a timeout, connection error or HTTP error it reads the 2020 block FIPS from the FCC Area API (`geo.fcc.gov/api/census/area`) and uses its first 11 digits as state/county/tract for ACS. "No tract" (non-US) still raises NotFound without the fallback. Touched: `src/integrations/providers/census_demographics_provider.py`, `tests/unit/test_geo_providers.py`. Verification: 138 tests, Ruff, architecture and structure checks pass; live run during a Census Geocoder outage returned tract and county ACS data and the full analysis completed.
+
+## 2026-12-23 — Malware removed from `main` again
+
+`origin/main` was force-pushed: the clean tip `391b382` was replaced by `b51714f`, a copy with the same message, author and timestamp that restored the dropper as `api/utils/session.py`, re-added `import utils.session` to `api/main.py`, and removed the `.env` rules from `.gitignore` (adding `config.bat`). Removed all four changes with a normal commit on top of `b51714f`; the tree is again identical to `391b382`. No application code changed. See `known-issues.md` for how to recognise the next re-injection.
