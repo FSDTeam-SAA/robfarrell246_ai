@@ -28,10 +28,10 @@ class PipelineService(ModuleService):
         project: dict[str, Any] | None,
         project_ref_id: str | None,
         concept_id: str | None,
-        callback_url: str,
+        callback_url: str | None,
         overrides: dict[str, Any] | None,
     ) -> str:
-        """Accept or reuse an async full-analysis job for the request ID."""
+        """Accept or reuse an async full-analysis job; without a callback the job is poll-only."""
         self._require_configured(self._runtime.geocoder, "GOOGLE_API_KEY")
         self._require_configured(self._runtime.poi, "GOOGLE_API_KEY")
         self._require_configured(self._runtime.routing, "GOOGLE_API_KEY")
@@ -39,10 +39,9 @@ class PipelineService(ModuleService):
             self._runtime.llm,
             "ANTHROPIC_API_KEY and ANTHROPIC_MODEL",
         )
-        self._require_configured(
-            self._runtime.callbacks,
-            "AI_CALLBACK_SIGNING_SECRET",
-        )
+        if callback_url:
+            self._require_configured(self._runtime.callbacks, "AI_CALLBACK_SIGNING_SECRET")
+            self._runtime.callbacks.check_url(callback_url)
         if not bool(
             getattr(
                 self._runtime.demographics,
@@ -55,7 +54,6 @@ class PipelineService(ModuleService):
             raise ProviderNotConfiguredError(
                 "PROVIDER_NOT_CONFIGURED: set CENSUS_API_KEY for Census ACS."
             )
-        self._runtime.callbacks.check_url(callback_url)
 
         async def work(job_id: str) -> dict[str, Any]:
             outcome = await self.run(
@@ -67,6 +65,8 @@ class PipelineService(ModuleService):
             )
             payload = outcome.model_dump()
             payload["job_id"] = job_id
+            if not callback_url:
+                return payload
             try:
                 await self._runtime.callbacks.send(callback_url, payload)
             except AppError as exc:

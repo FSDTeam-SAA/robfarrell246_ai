@@ -75,10 +75,11 @@ class RuntimeService:
             llm=build_llm_provider(settings, pricing),
             image=build_image_provider(settings, pricing),
             embedding=VertexEmbeddingProvider(
-                api_key=settings.google_api_key.get_secret_value(),
+                api_key=settings.genai_auth[0],
                 model=settings.vertex_embedding_model,
                 timeout_seconds=settings.vertex_timeout_seconds,
                 pricing=pricing,
+                use_vertex=settings.genai_auth[1],
             ),
             geocoder=build_geocoding_provider(settings, http, pricing),
             poi=build_poi_provider(settings, http, pricing),

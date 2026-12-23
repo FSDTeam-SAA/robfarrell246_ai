@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Path
 
 from api.controllers.analysis_controller import _common
 from api.dependencies import get_pipeline_service, get_runtime, get_visualization_service
@@ -21,7 +21,7 @@ async def visualize(
     service: VisualizationService = Depends(get_visualization_service),
     runtime: RuntimeService = Depends(get_runtime),
 ) -> JobAcceptedResponse:
-    """Accept a visualization job; completion is delivered to the signed callback."""
+    """Accept a visualization job; the result goes to `callback_url` and GET /v1/jobs/{job_id}."""
     job_id = service.submit(
         **_common(request),
         concept_id=request.concept_id,
@@ -43,7 +43,7 @@ async def analysis_run(
     service: PipelineService = Depends(get_pipeline_service),
     runtime: RuntimeService = Depends(get_runtime),
 ) -> JobAcceptedResponse:
-    """Accept a full asynchronous analysis pipeline job."""
+    """Accept a full analysis job; the result goes to `callback_url` and GET /v1/jobs/{job_id}."""
     job_id = service.submit(
         **_common(request), concept_id=request.concept_id, callback_url=request.callback_url
     )
@@ -57,7 +57,8 @@ async def analysis_run(
 
 @router.get("/jobs/{job_id}", response_model=JobStatusResponse)
 async def job_status(
-    job_id: str, runtime: RuntimeService = Depends(get_runtime)
+    job_id: str = Path(description="The job_id returned by /v1/analysis/run or /v1/visualize"),
+    runtime: RuntimeService = Depends(get_runtime),
 ) -> JobStatusResponse:
     """Return current in-memory job state; backend callbacks remain the durable record."""
     job = runtime.jobs.get(job_id)

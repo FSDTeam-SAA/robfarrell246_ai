@@ -50,3 +50,9 @@ Use FastAPI, Pydantic settings, and explicit interfaces without a heavy AI frame
 
 - Without a caller or project concept, the pipeline ranks concepts without market data, then runs market for the top concept and scores fit with it. Ranking therefore ignores demographics and competition in that case (as it effectively did before, when market failed).
 - The number guardrail allows a supplied value in any spelling, rounded to 0–2 decimals, or a supplied ratio as a percentage. Rounding the input is not a new fact; anything else is still rejected.
+
+## 2026-12-23 — Runnable docs and poll-only jobs
+
+- The `X-Internal-Secret` OpenAPI security scheme is documentation only (`auto_error=False`); `InternalAuthMiddleware` stays the single enforcement point. The secret is never embedded in the docs page: `/docs` is public outside production, so the user pastes it once and Swagger keeps it in the browser (`persistAuthorization`).
+- `callback_url` is optional on async routes so a job can be run and read back by hand. The backend rejects a signed callback for a `request_id` it did not create (`404 Unknown request_id`), which turned every hand-run job into `partial`. Trade-off: a backend request that forgets `callback_url` is now accepted instead of failing with 422, and its result is lost on restart; the backend must keep sending it.
+- Example bodies live in one module (`api/schemas/example_schema.py`) and a test validates each against its request model, so an example cannot drift from the contract.

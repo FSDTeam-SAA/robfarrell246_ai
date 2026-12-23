@@ -3,6 +3,7 @@
 import hmac
 
 from fastapi import Request
+from fastapi.security import APIKeyHeader
 
 from src.core.exceptions import AuthError
 from src.services.concept_service import ConceptService
@@ -17,6 +18,15 @@ from src.services.report_service import ReportService
 from src.services.runtime_service import RuntimeService
 from src.services.space_plan_service import SpacePlanService
 from src.services.visualization_service import VisualizationService
+
+# Documents the header for OpenAPI (the docs "Authorize" button). It never rejects a request:
+# InternalAuthMiddleware is the single place that enforces the secret.
+internal_secret_header = APIKeyHeader(
+    name="X-Internal-Secret",
+    scheme_name="InternalSecret",
+    description="Shared service secret (AI_SERVICE_INTERNAL_SECRET).",
+    auto_error=False,
+)
 
 
 def get_runtime(request: Request) -> RuntimeService:

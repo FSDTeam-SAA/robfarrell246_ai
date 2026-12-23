@@ -3,7 +3,7 @@
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
 from api.controllers import (
     analysis_controller,
@@ -12,6 +12,7 @@ from api.controllers import (
     meta_controller,
     property_match_controller,
 )
+from api.dependencies import internal_secret_header
 from api.exception_handlers import register_exception_handlers
 from api.middleware.internal_auth_middleware import InternalAuthMiddleware
 from src.core.config import Settings, get_settings
@@ -20,6 +21,14 @@ from src.services.runtime_service import RuntimeService
 
 RuntimeFactory = Callable[[Settings], RuntimeService]
 
+# Docs convenience only: remember the "Authorize" secret in the browser across reloads and
+# open every operation ready to execute with its example body.
+SWAGGER_UI_PARAMETERS = {
+    "persistAuthorization": True,
+    "tryItOutEnabled": True,
+    "displayRequestDuration": True,
+}
+
 
 def _secrets(settings: Settings) -> list[str]:
     return [
@@ -27,6 +36,8 @@ def _secrets(settings: Settings) -> list[str]:
         for value in (
             settings.anthropic_api_key,
             settings.google_api_key,
+            settings.vertex_api_key,
+            settings.gemini_api_key,
             settings.census_api_key,
             settings.ai_service_internal_secret,
             settings.ai_callback_signing_secret,
@@ -57,6 +68,7 @@ def create_app(
         docs_url="/docs" if settings.docs_enabled else None,
         redoc_url="/redoc" if settings.docs_enabled else None,
         openapi_url="/openapi.json" if settings.docs_enabled else None,
+        swagger_ui_parameters=SWAGGER_UI_PARAMETERS,
     )
     app.add_middleware(
         InternalAuthMiddleware,
@@ -64,14 +76,14 @@ def create_app(
         docs_public=settings.docs_enabled,
     )
     register_exception_handlers(app)
+    app.include_router(health_controller.router)
     for router in (
-        health_controller.router,
         meta_controller.router,
         analysis_controller.router,
         async_controller.router,
         property_match_controller.router,
     ):
-        app.include_router(router)
+        app.include_router(router, dependencies=[Depends(internal_secret_header)])
     return app
 
 

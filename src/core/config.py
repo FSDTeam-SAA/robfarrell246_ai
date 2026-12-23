@@ -50,7 +50,12 @@ class Settings(BaseSettings):
     competitor_radii_miles: Annotated[list[float], NoDecode] = [0.5, 1.0, 3.0]
     competitor_drive_time_count: int = Field(default=5, ge=0, le=5)
 
-    # Google Vertex AI (images and embeddings), authenticated with GOOGLE_API_KEY.
+    # Google Vertex AI (images and embeddings). Vertex accepts only a key bound to a service
+    # account (or an express-mode key), which Maps may not accept; empty means GOOGLE_API_KEY.
+    vertex_api_key: SecretStr = SecretStr("")
+    # A Gemini API key (Google AI Studio). When set, images and embeddings call the Gemini API
+    # directly instead of Vertex AI; the same model IDs apply.
+    gemini_api_key: SecretStr = SecretStr("")
     vertex_image_model: str = ""
     vertex_embedding_model: str = ""
     vertex_timeout_seconds: float = Field(default=120.0, gt=0)
@@ -143,6 +148,19 @@ class Settings(BaseSettings):
         ):
             raise ConfigError("census_variables.yaml must define a string-to-string variables map.")
         return variables
+
+    @property
+    def genai_auth(self) -> tuple[str, bool]:
+        """Return (key, use_vertex) for image and embedding calls.
+
+        GEMINI_API_KEY selects the Gemini API; otherwise Vertex AI with VERTEX_API_KEY, falling
+        back to GOOGLE_API_KEY.
+        """
+        gemini_key = self.gemini_api_key.get_secret_value()
+        if gemini_key:
+            return gemini_key, False
+        vertex_key = self.vertex_api_key.get_secret_value()
+        return vertex_key or self.google_api_key.get_secret_value(), True
 
     @property
     def docs_enabled(self) -> bool:

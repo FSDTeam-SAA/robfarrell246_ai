@@ -25,10 +25,10 @@ class VisualizationService(ModuleService):
         concept_id: str | None,
         images: list[dict[str, Any]],
         output_upload_urls: list[str],
-        callback_url: str,
+        callback_url: str | None,
         overrides: dict[str, Any] | None,
     ) -> str:
-        """Validate the callback target and return an idempotent async job ID."""
+        """Return an idempotent async job ID; without a callback the job is poll-only."""
         self._require_configured(
             self._runtime.llm,
             "ANTHROPIC_API_KEY and ANTHROPIC_MODEL",
@@ -37,11 +37,9 @@ class VisualizationService(ModuleService):
             self._runtime.image,
             "GOOGLE_API_KEY and VERTEX_IMAGE_MODEL",
         )
-        self._require_configured(
-            self._runtime.callbacks,
-            "AI_CALLBACK_SIGNING_SECRET",
-        )
-        self._runtime.callbacks.check_url(callback_url)
+        if callback_url:
+            self._require_configured(self._runtime.callbacks, "AI_CALLBACK_SIGNING_SECRET")
+            self._runtime.callbacks.check_url(callback_url)
 
         async def work(job_id: str) -> dict[str, Any]:
             outcome = await self.run(
@@ -141,10 +139,12 @@ class VisualizationService(ModuleService):
         )
 
     async def _callback(
-        self, job_id: str, callback_url: str, outcome: ModuleOutcome
+        self, job_id: str, callback_url: str | None, outcome: ModuleOutcome
     ) -> dict[str, Any]:
         payload = outcome.model_dump()
         payload["job_id"] = job_id
+        if not callback_url:
+            return payload
         try:
             await self._runtime.callbacks.send(callback_url, payload)
         except AppError as exc:

@@ -20,9 +20,9 @@ logger = get_logger(__name__)
 MAX_ATTEMPTS = 3
 
 
-def build_genai_client(api_key: str) -> genai.Client:
-    """Create a Vertex AI google-genai client authenticated with a Google Cloud API key."""
-    return genai.Client(vertexai=True, api_key=api_key)
+def build_genai_client(api_key: str, *, use_vertex: bool = True) -> genai.Client:
+    """Create a google-genai client for Vertex AI, or for the Gemini API if `use_vertex` is off."""
+    return genai.Client(vertexai=use_vertex, api_key=api_key)
 
 
 def _is_retryable(exc: Exception) -> bool:
@@ -42,12 +42,14 @@ class VertexImageProvider(ImageProvider):
         timeout_seconds: float,
         pricing: PricingTable,
         client: Any | None = None,
+        use_vertex: bool = True,
     ) -> None:
         self._api_key = api_key
         self._model = model
         self._timeout = timeout_seconds
         self._pricing = pricing
         self._client = client
+        self._use_vertex = use_vertex
 
     @property
     def is_configured(self) -> bool:
@@ -55,7 +57,7 @@ class VertexImageProvider(ImageProvider):
 
     def _get_client(self) -> Any:
         if self._client is None:
-            self._client = build_genai_client(self._api_key)
+            self._client = build_genai_client(self._api_key, use_vertex=self._use_vertex)
         return self._client
 
     async def edit_image(self, request: ImageEditRequest) -> ImageEditResult:

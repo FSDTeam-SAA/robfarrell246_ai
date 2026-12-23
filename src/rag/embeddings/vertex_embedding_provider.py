@@ -27,12 +27,14 @@ class VertexEmbeddingProvider(EmbeddingProvider):
         timeout_seconds: float,
         pricing: PricingTable,
         client: Any | None = None,
+        use_vertex: bool = True,
     ) -> None:
         self._api_key = api_key
         self._model = model
         self._timeout = timeout_seconds
         self._pricing = pricing
         self._client = client
+        self._use_vertex = use_vertex
 
     @property
     def is_configured(self) -> bool:
@@ -42,7 +44,7 @@ class VertexEmbeddingProvider(EmbeddingProvider):
         if not self.is_configured:
             raise ProviderNotConfiguredError("Vertex embedding model is not configured.")
         if self._client is None:
-            self._client = build_genai_client(self._api_key)
+            self._client = build_genai_client(self._api_key, use_vertex=self._use_vertex)
         started = time.perf_counter()
         status = "ok"
 

@@ -21,10 +21,12 @@ def build_llm_provider(settings: Settings, pricing: PricingTable) -> LLMProvider
 
 
 def build_image_provider(settings: Settings, pricing: PricingTable) -> ImageProvider:
-    """Return the Vertex AI image provider; its SDK client is created lazily on first use."""
+    """Return the Gemini image provider; its SDK client is created lazily on first use."""
+    api_key, use_vertex = settings.genai_auth
     return VertexImageProvider(
-        api_key=settings.google_api_key.get_secret_value(),
+        api_key=api_key,
         model=settings.vertex_image_model,
         timeout_seconds=settings.vertex_timeout_seconds,
         pricing=pricing,
+        use_vertex=use_vertex,
     )

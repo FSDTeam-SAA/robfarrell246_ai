@@ -70,9 +70,14 @@ class ModuleRequest(BaseModel):
 
 
 class AsyncModuleRequest(ModuleRequest):
-    """Fields common to asynchronous (callback) requests."""
+    """Fields common to asynchronous requests; the result is also kept for GET /v1/jobs/{job_id}."""
 
-    callback_url: str = Field(min_length=8, max_length=2048)
+    callback_url: str | None = Field(
+        default=None,
+        min_length=8,
+        max_length=2048,
+        description="Signed result callback. Omit to skip the callback and poll the job instead",
+    )
     output_upload_urls: list[str] = Field(default=[], max_length=20)
 
 

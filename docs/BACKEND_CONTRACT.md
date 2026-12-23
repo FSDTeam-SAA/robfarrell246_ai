@@ -67,7 +67,7 @@ Selects landlord property analyses from the backend that fit a tenant's requirem
 ```
 
 - Send `project` or `project_ref`, never both.
-- Async endpoints also take `callback_url` and `output_upload_urls[]`.
+- Async endpoints also take `callback_url` and `output_upload_urls[]`. `callback_url` is optional: without it no callback is sent and the result is read from `GET /v1/jobs/{job_id}` while the job is retained (`AI_JOB_RETENTION_SECONDS`). The backend should always send it, because job state is lost when the service restarts.
 - `config_overrides.version` is echoed as `config_version`. If it is omitted, the service echoes `<base>+ovr.<hash>`.
 
 ### Project payload (ASSUMPTION)
@@ -106,7 +106,7 @@ The same shape applies whether the project is sent inline or returned by the pro
 | List property analyses (confirmed) | `GET {BACKEND_API_URL}/property-analyses?page=&limit=` → `{meta: {totalPages}, data: [...]}` | `BACKEND_PROPERTY_ANALYSES_PATH`, `BACKEND_PAGE_SIZE`, `BACKEND_MAX_PAGES` |
 | Fetch one property analysis (confirmed) | `GET {BACKEND_API_URL}/property-analyses/{analysis_id}` → `{data: {...}}` | `BACKEND_PROPERTY_ANALYSIS_PATH` |
 
-`BACKEND_API_URL` is `https://robfarrel-backend.onrender.com/api/v1`. The property routes currently need no token; the bearer token is sent when `BACKEND_API_TOKEN` is set.
+`BACKEND_API_URL` is `https://robfarrel-backend-ckm6.onrender.com/api/v1` (the host in the backend's `BACKEND_PUBLIC_URL`). Verified 2026-12-23: the property routes answer `401 No token provided` without `Authorization: Bearer $BACKEND_API_TOKEN`, and they accept only a user login JWT (an ADMIN token sees every listing, a LANDLORD token only its own; it expires after `ACCESS_TOKEN_EXPIRES`, 7 days). `GET /internal/ai/projects/{project_id}` does not exist on the backend yet (404). The backend's callback route is `POST /ai/callback`; it answers `404 Unknown request_id` for a job it did not start.
 
 The service retries `408`, `425`, `429` and `5xx` responses, plus network errors, up to `HTTP_MAX_ATTEMPTS` with backoff. A `404` becomes a `not_found` error.
 

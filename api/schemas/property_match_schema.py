@@ -3,6 +3,7 @@
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from api.schemas.common_schema import REQUEST_ID_PATTERN
+from api.schemas.example_schema import PROPERTY_MATCH_EXAMPLE
 from api.schemas.project_schema import ConfigOverridesSchema
 
 ANALYSIS_ID_PATTERN = r"^[A-Za-z0-9_\-]+$"
@@ -50,7 +51,9 @@ class TenantRequirementsSchema(BaseModel):
 class PropertyMatchRequest(BaseModel):
     """Match backend property analyses to requirements, a reference listing, or both."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"examples": [PROPERTY_MATCH_EXAMPLE]}
+    )
 
     request_id: str = Field(min_length=1, max_length=128, pattern=REQUEST_ID_PATTERN)
     requirements: TenantRequirementsSchema = TenantRequirementsSchema()
