@@ -1,7 +1,12 @@
 """Hard-filter and rank tenant concepts using the deterministic fit scorer."""
 
 from src.analysis.fit_scorer import FitScorer
-from src.models.analysis_model import ConceptRecommendation, MarketSnapshot
+from src.models.analysis_model import (
+    ConceptPreferences,
+    ConceptRecommendation,
+    ConceptRejection,
+    MarketSnapshot,
+)
 from src.models.domain_config_model import ConceptDefinition, ResolvedConfig
 from src.models.project_model import Project
 
@@ -20,13 +25,13 @@ class ConceptSelector:
         market: MarketSnapshot | None = None,
         limit: int = 3,
     ) -> list[ConceptRecommendation]:
-        """Return at most ``limit`` valid candidates ordered by deterministic score."""
+        """Return at most ``limit`` valid candidates: what the owner asked for, then by score."""
         candidates = [
             concept
             for concept in config.config.concepts.values()
             if (
                 concept.id not in project.excluded_concept_ids
-                and self._passes_hard_filters(project, concept)
+                and self._hard_filter_reason(project, concept) is None
             )
         ]
         ranked = [
@@ -42,13 +47,65 @@ class ConceptSelector:
                     )
                 ).overall_score,
                 fit=fit,
+                preferred=self._tier(project, concept.id) < 2,
             )
             for concept in candidates
         ]
+        return self.rank(project, ranked)[:limit]
+
+    @classmethod
+    def rank(
+        cls, project: Project, candidates: list[ConceptRecommendation]
+    ) -> list[ConceptRecommendation]:
+        """Order by the owner's preference first and by score within each group."""
         return sorted(
-            ranked,
-            key=lambda candidate: (-candidate.score, candidate.concept_id),
-        )[:limit]
+            candidates,
+            key=lambda item: (cls._tier(project, item.concept_id), -item.score, item.concept_id),
+        )
+
+    @staticmethod
+    def _tier(project: Project, concept_id: str) -> int:
+        """0: named by the owner, 1: in a preferred category, 2: anything else."""
+        if concept_id in project.priority_concept_ids:
+            return 0
+        return 1 if concept_id in project.preferred_concept_ids else 2
+
+    def preferences(self, *, project: Project, config: ResolvedConfig) -> ConceptPreferences | None:
+        """Say which requested concepts cannot go here and why; None when nothing was requested."""
+        requested = [
+            config.config.concepts[concept_id]
+            for concept_id in dict.fromkeys(
+                [*project.priority_concept_ids, *project.preferred_concept_ids]
+            )
+            if concept_id in config.config.concepts
+            and concept_id not in project.excluded_concept_ids
+        ]
+        if not requested:
+            return None
+        return ConceptPreferences(
+            requested=[concept.name for concept in requested],
+            not_fitting=[
+                ConceptRejection(concept_id=concept.id, name=concept.name, reason=reason)
+                for concept in requested
+                if (reason := self._hard_filter_reason(project, concept))
+            ],
+        )
+
+    @staticmethod
+    def requirement_gaps(project: Project, concept: ConceptDefinition) -> list[str]:
+        """List building systems the concept needs that the space lacks or has not confirmed."""
+        needs = concept.requirements
+        checks = (
+            ("a grease trap", needs.grease_trap, project.infrastructure.has_grease_trap),
+            ("a kitchen hood", needs.hood, project.infrastructure.has_hood),
+            ("heavy plumbing", needs.heavy_plumbing, project.infrastructure.has_heavy_plumbing),
+            ("a drive-thru", needs.drive_thru, project.drive_thru),
+        )
+        return [
+            f"Needs {label}: " + ("not in the space" if actual is False else "not confirmed")
+            for label, required, actual in checks
+            if required and not actual
+        ]
 
     @staticmethod
     def no_match_reason(*, project: Project, config: ResolvedConfig) -> str:
@@ -69,27 +126,28 @@ class ConceptSelector:
                 )
         return (
             "No tenant concept fits this space. Check the square footage, ceiling height, "
-            "electrical service and plumbing answers, then run the analysis again."
+            "electrical service and excluded categories, then run the analysis again."
         )
 
     @staticmethod
-    def _passes_hard_filters(project: Project, concept: ConceptDefinition) -> bool:
-        req = concept.requirements
+    def _hard_filter_reason(project: Project, concept: ConceptDefinition) -> str | None:
+        """Say why the concept cannot go in this space, or None when it can."""
+        # Only what a build-out cannot change is a hard filter. A missing grease trap, hood or
+        # plumbing lowers the physical score instead: the restaurant cost profile includes them.
+        needs = concept.requirements
+        amps = project.infrastructure.electrical_amps
         if project.sqft is not None and not concept.min_sqft <= project.sqft <= concept.max_sqft:
-            return False
+            return (
+                f"Needs {concept.min_sqft:,.0f} to {concept.max_sqft:,.0f} sq ft; "
+                f"this space has {project.sqft:,.0f}."
+            )
         if project.ceiling_ft is not None and project.ceiling_ft < concept.min_ceiling_ft:
-            return False
-        checks = (
-            (req.grease_trap, project.infrastructure.has_grease_trap),
-            (req.hood, project.infrastructure.has_hood),
-            (req.heavy_plumbing, project.infrastructure.has_heavy_plumbing),
-            (req.drive_thru, project.drive_thru),
-        )
-        if any(required and actual is False for required, actual in checks):
-            return False
-        if (
-            project.infrastructure.electrical_amps is not None
-            and project.infrastructure.electrical_amps < req.min_amps
-        ):
-            return False
-        return True
+            return (
+                f"Needs a ceiling of at least {concept.min_ceiling_ft:g} ft; "
+                f"this space has {project.ceiling_ft:g} ft."
+            )
+        if amps is not None and amps < needs.min_amps:
+            return f"Needs {needs.min_amps} amps of electrical service; this space has {amps}."
+        if needs.drive_thru and project.drive_thru is False:
+            return "Needs a drive-thru, which this space does not have."
+        return None

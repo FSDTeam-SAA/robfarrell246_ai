@@ -109,7 +109,7 @@ async def test_pipeline_scores_every_concept_against_its_own_competitors(
     scores = {
         item["concept_id"]: item["fit"]["subscores"]["competition"] for item in results["concepts"]
     }
-    assert scores.pop(first.concept_id, 0) == 0
+    assert scores.pop(first.concept_id, 0) < 50
     assert set(scores.values()) == {100}
     assert chosen["concept_id"] != first.concept_id
     # The competitors shown and the final score belong to the concept that was chosen.

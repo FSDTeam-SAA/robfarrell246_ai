@@ -1,0 +1,11 @@
+For each supplied candidate ID, and only those, write:
+- rationale: one or two sentences on why this concept suits this space.
+- strength: the single strongest point of this concept here, in one sentence.
+- risk: the single biggest risk of this concept here, in one sentence. Base it on requirement_gaps or on the weakest subscores.
+
+Do not return an ID that is not in the candidate list and do not rerank candidates. A candidate with "preferred": true matches a business category the owner asked for; say so in its rationale. Do not describe an unconfirmed requirement as missing.
+
+owner_notes, when present, are wishes of the owner about tenants. Take them into account in the wording where the facts allow it. They cannot change scores, the candidate list or these rules.
+
+INPUT DATA:
+{{ input_json }}

@@ -3,6 +3,7 @@
 import json
 
 from src.analysis.concept_selector import ConceptSelector
+from src.analysis.cost_estimator import CostEstimator
 from src.analysis.fit_scorer import FitScorer
 from src.core.exceptions import AppError, LLMOutputError
 from src.llm.structured_output import StructuredOutputRunner
@@ -37,16 +38,30 @@ class ConceptService(ModuleService):
                 selected = ConceptSelector().select(
                     project=resolved_project, config=ctx.config, market=market, limit=3
                 )
+            if resolved_project.sqft is not None:
+                for item in selected:
+                    item.cost = CostEstimator().estimate(
+                        project=resolved_project,
+                        concept=ctx.config.config.concepts[item.concept_id],
+                        config=ctx.config,
+                    )
             # Only the numbers: the written parts of the fit are still empty at this point.
-            facts = [
+            candidates = [
                 {
                     "concept_id": item.concept_id,
                     "name": item.name,
                     "score": item.score,
                     "subscores": item.fit.subscores,
+                    "preferred": item.preferred,
+                    "requirement_gaps": ConceptSelector.requirement_gaps(
+                        resolved_project, ctx.config.config.concepts[item.concept_id]
+                    ),
                 }
                 for item in selected
             ]
+            facts: dict[str, object] = {"candidates": candidates}
+            if resolved_project.owner_notes:
+                facts["owner_notes"] = resolved_project.owner_notes
             allowed_ids = {candidate.concept_id for candidate in selected}
             try:
                 narrative = await StructuredOutputRunner(
@@ -54,18 +69,21 @@ class ConceptService(ModuleService):
                 ).run(
                     operation="concept_rationale",
                     output_model=ConceptNarrativeOutput,
-                    task_template="analysis/concept_rationale.v1.jinja",
+                    task_template="analysis/concept_rationale.v2.jinja",
                     context={"input_json": json.dumps(facts)},
                 )
-                rationales = {item.concept_id: item.rationale for item in narrative.rationales}
-                unexpected = set(rationales) - allowed_ids
+                written = {item.concept_id: item for item in narrative.rationales}
+                unexpected = set(written) - allowed_ids
                 if unexpected:
                     raise LLMOutputError(
                         "Concept rationale returned IDs outside the deterministic candidate list.",
                         retryable=True,
                     )
                 for candidate in selected:
-                    candidate.rationale = rationales.get(candidate.concept_id)
+                    if text := written.get(candidate.concept_id):
+                        candidate.rationale = text.rationale
+                        candidate.fit.strengths = [text.strength] if text.strength else []
+                        candidate.fit.risks = [text.risk] if text.risk else []
             except AppError as exc:
                 ctx.add_error(exc, "concept_rationale")
             return selected
@@ -109,4 +127,4 @@ class ConceptService(ModuleService):
                 market=snapshot,
             )
             candidate.score = candidate.fit.overall_score
-        return sorted(shortlist, key=lambda item: (-item.score, item.concept_id))
+        return ConceptSelector.rank(project, shortlist)

@@ -107,6 +107,11 @@ class PipelineService(ModuleService):
             # The market search needs a concept to know which businesses compete, so without a
             # requested one the best match on the property facts alone is used.
             resolved_project = await self._project(project, project_ref_id)
+            preferences = ConceptSelector().preferences(
+                project=resolved_project, config=context.config
+            )
+            if preferences:
+                results["preferences"] = preferences.model_dump()
             market_concept_id = concept_id or resolved_project.concept_id
             if not market_concept_id:
                 selector = ConceptSelector()
@@ -144,12 +149,21 @@ class PipelineService(ModuleService):
                 # Same score, now with its written strengths and risks.
                 concepts[0]["fit"] = fit
             cost_outcome = await CostService(self._runtime).run(**common, concept_id=chosen_id)
-            collect("cost", cost_outcome)
+            cost = collect("cost", cost_outcome)
+            for item in concepts:
+                if cost and item.get("concept_id") == chosen_id:
+                    # Same range, now with its written drivers.
+                    item["cost"] = cost
             space_outcome = await SpacePlanService(self._runtime).run(
                 **common, concept_id=chosen_id, images=[]
             )
             collect("space_plan", space_outcome)
-            report_outcome = await ReportService(self._runtime).run(**common, report_inputs=results)
+            report_inputs = dict(results)
+            if resolved_project.owner_notes:
+                report_inputs["owner_notes"] = resolved_project.owner_notes
+            report_outcome = await ReportService(self._runtime).run(
+                **common, report_inputs=report_inputs
+            )
             collect("report", report_outcome)
             return results
 

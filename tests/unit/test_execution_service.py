@@ -27,8 +27,8 @@ async def test_completed_outcome_carries_usage_and_versions(runtime: RuntimeServ
     assert [u.provider for u in outcome.usage] == ["p", "q"]
     assert outcome.total_tokens == 157
     assert outcome.model_dump()["total_tokens"] == 157
-    assert outcome.config_version == "2026.10.2-placeholder"
-    assert outcome.prompt_version == "2026.10.2"
+    assert outcome.config_version == "2026.12.0-placeholder"
+    assert outcome.prompt_version == "2026.12.0"
 
 
 async def test_app_error_yields_failed_outcome(runtime: RuntimeService) -> None:

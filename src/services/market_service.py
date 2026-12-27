@@ -93,6 +93,7 @@ class MarketService(ModuleService):
                 competitors=competitors,
                 routes=routes,
                 competitor_counts_by_radius=counts,
+                competitor_count_limit=self._runtime.settings.places_max_results,
             )
             try:
                 narrative = await StructuredOutputRunner(

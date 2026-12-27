@@ -62,6 +62,11 @@ class Project(BaseModel):
     tenant_budget_usd: float | None = Field(default=None, ge=0)
     concept_id: str | None = None
     excluded_concept_ids: list[str] = []
+    # Concepts the owner named come first, then those of the categories they prefer.
+    priority_concept_ids: list[str] = []
+    preferred_concept_ids: list[str] = []
+    # Free text about the tenant the owner wants; used in wording only, never in scores.
+    owner_notes: str | None = None
 
     @model_validator(mode="after")
     def _lat_lng_together(self) -> "Project":

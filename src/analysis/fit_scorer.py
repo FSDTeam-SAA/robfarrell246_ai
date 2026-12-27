@@ -3,6 +3,10 @@
 from src.models.analysis_model import FitScoreResult, MarketSnapshot
 from src.models.domain_config_model import ConceptDefinition, ScoringWeights
 from src.models.project_model import Project
+from src.utils.geo_math import miles_between
+
+# How much one competitor counts, by its distance in miles; one further away does not count.
+COMPETITOR_WEIGHTS = ((0.5, 1.0), (1.0, 0.6), (3.0, 0.25))
 
 
 def _clamp(value: float) -> float:
@@ -22,6 +26,10 @@ def _band_score(value: float | int | None, lower: float | None, upper: float | N
         spread = max(upper * 0.5, 1.0)
         return _clamp(100.0 * (1.0 - (value - upper) / spread))
     return 50.0
+
+
+def _competitor_weight(miles: float) -> float:
+    return next((weight for limit, weight in COMPETITOR_WEIGHTS if miles <= limit), 0.0)
 
 
 class FitScorer:
@@ -78,9 +86,15 @@ class FitScorer:
         if market.competitor_concept_id not in (None, concept.id):
             # Those businesses compete with another concept, so this one's count is unknown.
             return 50.0
-        competitor_count = len(market.competitors)
-        saturation = concept.benchmarks.competition_saturation
-        return _clamp(100.0 * (1.0 - competitor_count / saturation))
+        origin = market.location
+        weighted_count = sum(
+            _competitor_weight(
+                miles_between(origin.lat, origin.lng, place.location.lat, place.location.lng)
+            )
+            for place in market.competitors
+        )
+        # Falls steadily and never reaches zero, so two crowded markets can still be compared.
+        return _clamp(100.0 / (1.0 + weighted_count / concept.benchmarks.competition_saturation))
 
     @staticmethod
     def _physical_score(project: Project, concept: ConceptDefinition) -> float:

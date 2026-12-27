@@ -2,7 +2,8 @@
 # for development; the backend sends admin-edited versions through config_overrides.
 # google_place_types must be valid Places API (New) types.
 # benchmarks: est_sales_psf (annual $/sf), target_occupancy_cost_ratio (rent+NNN / sales),
-# competition_saturation (weighted competitor count at which the competition score hits 0).
+# competition_saturation (distance-weighted competitor count at which the competition score is 50:
+# up to 0.5 mi counts 1.0, up to 1 mi 0.6, up to 3 mi 0.25).
 concepts:
   - id: coffee_shop
     name: Coffee Shop

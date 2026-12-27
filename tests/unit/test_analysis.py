@@ -48,7 +48,7 @@ def test_fit_scorer_is_deterministic_and_normalizes_weights(runtime: RuntimeServ
         concept=config.config.concepts["coffee_shop"],
         weights=config.config.scoring_weights,
     )
-    assert result.formula_version == "fit-score.v1"
+    assert result.formula_version == "fit-score.v2"
     assert 0 <= result.overall_score <= 100
     assert sum(result.normalized_weights.values()) == 1
     assert result.subscores["demographic_match"] == 50  # no market facts supplied

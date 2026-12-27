@@ -74,7 +74,15 @@ Selects landlord property analyses from the backend that fit a tenant's requirem
 
 The same shape applies whether the project is sent inline or returned by the project fetch. All fields are optional unless a module needs them.
 
-`project_id, address, lat, lng, state_code, sqft, ceiling_ft, condition (shell|vanilla_box|second_gen), infrastructure {has_grease_trap, has_hood, has_heavy_plumbing, electrical_amps, restroom_count, has_sprinkler}, parking_spaces, frontage_ft, corner_lot, signage, drive_thru, asking_rent_psf (annual), nnn_psf (annual), ti_allowance_psf, landlord_work [{description, amount_usd}], tenant_budget_usd, concept_id, excluded_concept_ids[]`
+`project_id, address, lat, lng, state_code, sqft, ceiling_ft, condition (shell|vanilla_box|second_gen), infrastructure {has_grease_trap, has_hood, has_heavy_plumbing, electrical_amps, restroom_count, has_sprinkler}, parking_spaces, frontage_ft, corner_lot, signage, drive_thru, asking_rent_psf (annual), nnn_psf (annual), ti_allowance_psf, landlord_work [{description, amount_usd}], tenant_budget_usd, concept_id, excluded_concept_ids[], priority_concept_ids[], preferred_concept_ids[], owner_notes`
+
+The payload rejects unknown fields, so deploy the AI service before a backend that sends a new one (`priority_concept_ids`, `preferred_concept_ids` and `owner_notes` since 2026.12.0).
+
+- **Ranking:** concepts in `priority_concept_ids` (named by the owner) come first, then `preferred_concept_ids` (preferred categories), then all others, each group by score. `excluded_concept_ids` always wins. A preferred concept that cannot go in the space is not forced in: `analysis_run` returns `results.preferences {requested[], not_fitting[{concept_id, name, reason}]}` when anything was requested.
+- **Hard filters:** size, ceiling height, electrical amps and drive-thru. A missing grease trap, hood or heavy plumbing only lowers `physical_fit`.
+- **`owner_notes`** (up to 2000 characters) affects wording only, never scores.
+- **Concepts** carry `preferred`, their own `cost` range, and one strength and one risk in `fit`.
+- **Competition** (`formula_version` `fit-score.v2`): `100 / (1 + weighted / competition_saturation)`, where a competitor within 0.5 mi counts 1.0, within 1 mi 0.6 and within 3 mi 0.25. `market.competitor_count_limit` is the most results one search returns; a count equal to it means "at least".
 
 ## Response / callback envelope
 
@@ -124,6 +132,9 @@ The service retries `408`, `425`, `429` and `5xx` responses, plus network errors
 
 - **Inputs:** presigned GET URLs. The URL must use https and its host must match `AI_FETCH_ALLOWED_HOSTS` (for example `.amazonaws.com`). The file must be JPEG, PNG, WebP or GIF, and no larger than `IMAGE_MAX_BYTES` (20 MB by default).
 - **Outputs:** the service PUTs each output to `output_upload_urls[i]` with its `Content-Type`. If no upload URLs are provided, the images are returned base64-encoded in the callback.
+
+- **Renderings:** `/v1/visualize` renders every image whose `kind` is not `floor_plan`. One photo gives `AI_RENDER_VARIATIONS` pictures, several photos give one each. `results.image_sources[i]` is the position in the request's `images[]` of the photo behind picture `i`. If some photos fail the job is `partial`.
+- **Timeouts:** a job that times out or crashes also sends its callback, with `status: failed`.
 
 ## Idempotency
 
