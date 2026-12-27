@@ -1,6 +1,7 @@
 # PLACEHOLDER tenant concept taxonomy. Every number here is an unvalidated seed value
 # for development; the backend sends admin-edited versions through config_overrides.
-# google_place_types must be valid Places API (New) types.
+# google_place_types must be valid Places API (New) types. excluded_place_types drops businesses
+# whose primary type is one of those (a drugstore is also tagged convenience_store, for example).
 # benchmarks: est_sales_psf (annual $/sf), target_occupancy_cost_ratio (rent+NNN / sales),
 # competition_saturation (distance-weighted competitor count at which the competition score is 50:
 # up to 0.5 mi counts 1.0, up to 1 mi 0.6, up to 3 mi 0.25).
@@ -281,6 +282,7 @@ concepts:
     name: Convenience Store
     category: retail
     google_place_types: [convenience_store]
+    excluded_place_types: [atm, drugstore, pharmacy, discount_store]
     min_sqft: 1500
     max_sqft: 4000
     min_ceiling_ft: 10
@@ -297,6 +299,7 @@ concepts:
     name: Apparel Boutique
     category: retail
     google_place_types: [clothing_store, shoe_store]
+    excluded_place_types: [drugstore, pharmacy, beauty_salon]
     min_sqft: 1000
     max_sqft: 4000
     min_ceiling_ft: 10

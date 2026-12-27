@@ -1,6 +1,7 @@
 """Google Places API (New) Nearby Search adapter; competition scoring does not belong here."""
 
 import time
+from collections.abc import Sequence
 from typing import Any
 
 from src.core.exceptions import ProviderNotConfiguredError
@@ -34,7 +35,12 @@ class GooglePlacesProvider(POIProvider):
         return bool(self._api_key)
 
     async def search_nearby(
-        self, center: GeoPoint, place_types: list[str], radius_meters: float, max_results: int
+        self,
+        center: GeoPoint,
+        place_types: list[str],
+        radius_meters: float,
+        max_results: int,
+        excluded_types: Sequence[str] = (),
     ) -> list[PlaceResult]:
         if not self.is_configured:
             raise ProviderNotConfiguredError("GOOGLE_API_KEY is not set.")
@@ -43,6 +49,7 @@ class GooglePlacesProvider(POIProvider):
             round(center.lat, 5),
             round(center.lng, 5),
             tuple(sorted(place_types)),
+            tuple(sorted(excluded_types)),
             round(radius_meters),
             count,
         )
@@ -51,7 +58,7 @@ class GooglePlacesProvider(POIProvider):
         if cached is not None:
             record_call(self.name, "nearby_search", started, status="cached")
             return cached
-        body = {
+        body: dict[str, Any] = {
             "includedTypes": place_types,
             "maxResultCount": count,
             "rankPreference": "DISTANCE",
@@ -62,6 +69,8 @@ class GooglePlacesProvider(POIProvider):
                 }
             },
         }
+        if excluded_types:
+            body["excludedPrimaryTypes"] = list(excluded_types)
         headers = {"X-Goog-Api-Key": self._api_key, "X-Goog-FieldMask": FIELD_MASK}
         status: UsageStatus = "error"
         try:

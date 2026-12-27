@@ -72,14 +72,7 @@ class ConceptSelector:
 
     def preferences(self, *, project: Project, config: ResolvedConfig) -> ConceptPreferences | None:
         """Say which requested concepts cannot go here and why; None when nothing was requested."""
-        requested = [
-            config.config.concepts[concept_id]
-            for concept_id in dict.fromkeys(
-                [*project.priority_concept_ids, *project.preferred_concept_ids]
-            )
-            if concept_id in config.config.concepts
-            and concept_id not in project.excluded_concept_ids
-        ]
+        requested = self._requested(project, config)
         if not requested:
             return None
         return ConceptPreferences(
@@ -90,6 +83,40 @@ class ConceptSelector:
                 if (reason := self._hard_filter_reason(project, concept))
             ],
         )
+
+    def also_fit(
+        self, *, project: Project, config: ResolvedConfig, recommended_ids: list[str]
+    ) -> list[ConceptRejection]:
+        """List requested concepts that fit but were not recommended, and what came before them."""
+        if not recommended_ids:
+            return []
+        last_tier = max(self._tier(project, concept_id) for concept_id in recommended_ids)
+        return [
+            ConceptRejection(
+                concept_id=concept.id,
+                name=concept.name,
+                reason=(
+                    "Fits this space, but the businesses you named come first."
+                    if self._tier(project, concept.id) > last_tier
+                    else "Fits this space, but other concepts you asked for scored higher."
+                ),
+            )
+            for concept in self._requested(project, config)
+            if concept.id not in recommended_ids
+            and self._hard_filter_reason(project, concept) is None
+        ]
+
+    @staticmethod
+    def _requested(project: Project, config: ResolvedConfig) -> list[ConceptDefinition]:
+        """Return the concepts the owner asked for, named ones first, without excluded ones."""
+        return [
+            config.config.concepts[concept_id]
+            for concept_id in dict.fromkeys(
+                [*project.priority_concept_ids, *project.preferred_concept_ids]
+            )
+            if concept_id in config.config.concepts
+            and concept_id not in project.excluded_concept_ids
+        ]
 
     @staticmethod
     def requirement_gaps(project: Project, concept: ConceptDefinition) -> list[str]:

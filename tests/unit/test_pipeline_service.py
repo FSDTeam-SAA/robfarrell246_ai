@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from collections.abc import Sequence
 from typing import Any
 
 import pytest
@@ -88,7 +89,11 @@ async def test_pipeline_scores_every_concept_against_its_own_competitors(
     searched: list[list[str]] = []
 
     async def search(
-        point: GeoPoint, included_types: list[str], radius_meters: float, max_results: int = 20
+        point: GeoPoint,
+        included_types: list[str],
+        radius_meters: float,
+        max_results: int = 20,
+        excluded_types: Sequence[str] = (),
     ) -> list[PlaceResult]:
         searched.append(included_types)
         if included_types != crowded.google_place_types:

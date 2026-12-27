@@ -131,6 +131,13 @@ class PipelineService(ModuleService):
                 **common, market_snapshot=market
             )
             concepts = collect("concepts", concept_outcome) or []
+            if preferences:
+                preferences.also_fit = ConceptSelector().also_fit(
+                    project=resolved_project,
+                    config=context.config,
+                    recommended_ids=[item["concept_id"] for item in concepts],
+                )
+                results["preferences"] = preferences.model_dump()
             chosen_id = concept_id or (
                 concepts[0].get("concept_id") if concepts else market_concept_id
             )

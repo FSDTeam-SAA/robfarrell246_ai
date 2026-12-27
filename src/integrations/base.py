@@ -1,6 +1,7 @@
 """Provider-neutral geo and demographics contracts; concrete HTTP calls belong in providers/."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 
 from src.models.geo_model import (
     DemographicsResult,
@@ -37,7 +38,12 @@ class POIProvider(_Configurable):
 
     @abstractmethod
     async def search_nearby(
-        self, center: GeoPoint, place_types: list[str], radius_meters: float, max_results: int
+        self,
+        center: GeoPoint,
+        place_types: list[str],
+        radius_meters: float,
+        max_results: int,
+        excluded_types: Sequence[str] = (),
     ) -> list[PlaceResult]:
         """Return up to `max_results` places of the given types, nearest first."""
 

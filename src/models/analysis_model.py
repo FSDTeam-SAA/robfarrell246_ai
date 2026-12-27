@@ -64,7 +64,7 @@ class ConceptRecommendation(BaseModel):
 
 
 class ConceptRejection(BaseModel):
-    """A concept the owner asked for that the space cannot hold, and why."""
+    """A concept the owner asked for that is not recommended, and why."""
 
     concept_id: str
     name: str
@@ -76,6 +76,8 @@ class ConceptPreferences(BaseModel):
 
     requested: list[str]
     not_fitting: list[ConceptRejection] = Field(default_factory=list)
+    # Requested concepts that fit but are not among the recommended ones.
+    also_fit: list[ConceptRejection] = Field(default_factory=list)
 
 
 class ZoneAllocation(BaseModel):

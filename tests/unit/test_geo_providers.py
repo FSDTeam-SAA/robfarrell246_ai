@@ -298,3 +298,14 @@ async def test_census_falls_back_to_fcc_tract_when_geocoder_times_out(http: Http
     assert result.tract.total_population == 5000
     tract_call = next(c for c in acs_route.calls if c.request.url.params["for"].startswith("tract"))
     assert tract_call.request.url.params.get_list("in") == ["state:48", "county:453"]
+
+
+@respx.mock
+async def test_places_leaves_out_excluded_primary_types(http: HttpClient) -> None:
+    route = respx.post(NEARBY_URL).mock(return_value=httpx.Response(200, json={}))
+    provider = GooglePlacesProvider(http, api_key="k", cache_ttl_seconds=60, pricing=PRICING)
+    await provider.search_nearby(CENTER, ["convenience_store"], 1000, 5)
+    await provider.search_nearby(CENTER, ["convenience_store"], 1000, 5, ["drugstore"])
+    bodies = [json.loads(call.request.content) for call in route.calls]
+    assert "excludedPrimaryTypes" not in bodies[0]
+    assert bodies[1]["excludedPrimaryTypes"] == ["drugstore"]  # and not served from the cache

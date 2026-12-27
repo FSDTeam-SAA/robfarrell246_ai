@@ -10,6 +10,7 @@ from src.analysis.fit_scorer import FitScorer
 from src.models.analysis_model import MarketSnapshot
 from src.models.geo_model import GeoPoint, PlaceResult
 from src.models.project_model import Project
+from src.services.fit_score_service import explanation_facts
 from src.services.pipeline_service import PipelineService
 from src.services.runtime_service import RuntimeService
 from src.utils.geo_math import miles_between
@@ -149,3 +150,49 @@ async def test_every_concept_has_a_cost_a_strength_and_a_risk(runtime: RuntimeSe
     assert concepts[0]["cost"] == outcome.results["cost"]
     not_fitting = outcome.results["preferences"]["not_fitting"]
     assert [item["concept_id"] for item in not_fitting] == ["fast_casual_restaurant"]
+
+
+def test_requested_concepts_that_fit_but_are_not_recommended_get_a_reason(
+    runtime: RuntimeService,
+) -> None:
+    def also_fit(**wishes: Any) -> dict[str, str]:
+        project = Project.model_validate({**PROJECT, "sqft": 1400, **wishes})
+        config = runtime.config_registry.resolve(None)
+        top = ConceptSelector().select(project=project, config=config, limit=3)
+        found = ConceptSelector().also_fit(
+            project=project, config=config, recommended_ids=[item.concept_id for item in top]
+        )
+        return {item.concept_id: item.reason for item in found}
+
+    named = ["coffee_shop", "bakery_dessert", "apparel_boutique"]
+    restaurants = ["pizza_restaurant", "full_service_restaurant"]
+    after_named = also_fit(priority_concept_ids=named, preferred_concept_ids=restaurants)
+    # The full-service restaurant does not fit 1,400 sq ft, so it is explained elsewhere.
+    assert list(after_named) == ["pizza_restaurant"]
+    assert "you named" in after_named["pizza_restaurant"]
+    by_score = also_fit(preferred_concept_ids=[*named, "pizza_restaurant"])
+    assert len(by_score) == 1 and "scored higher" in next(iter(by_score.values()))
+    assert also_fit() == {}
+
+
+def test_the_fit_explanation_sees_the_competitors_of_its_own_concept(
+    runtime: RuntimeService,
+) -> None:
+    config = runtime.config_registry.resolve(None).config
+    market = rivals(12, 0.5)
+    for index, place in enumerate(market.competitors):
+        place.name = f"Shop {index}"
+    market.competitor_counts_by_radius = {"3_miles": 12}
+    score = FitScorer().score(
+        project=Project.model_validate(PROJECT),
+        concept=config.concepts["coffee_shop"],
+        weights=config.scoring_weights,
+        market=market,
+    )
+    market.competitor_concept_id = "coffee_shop"
+    facts: Any = explanation_facts(score, market)
+    assert facts["competitors"]["counts_by_radius"] == {"3_miles": 12}
+    assert len(facts["competitors"]["nearest"]) == 8
+    assert facts["competitors"]["nearest"][0] == {"name": "Shop 0", "miles": 0.5}
+    market.competitor_concept_id = "nail_salon"
+    assert "competitors" not in explanation_facts(score, market)

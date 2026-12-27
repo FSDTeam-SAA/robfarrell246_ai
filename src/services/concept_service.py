@@ -113,6 +113,7 @@ class ConceptService(ModuleService):
                         concept.google_place_types,
                         max(settings.competitor_radii_miles) * MILES_TO_METERS,
                         settings.places_max_results,
+                        concept.excluded_place_types,
                     )
                 except AppError as exc:
                     ctx.add_error(exc, "places")

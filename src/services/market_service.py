@@ -68,6 +68,7 @@ class MarketService(ModuleService):
                         selected_concept.google_place_types,
                         radius * MILES_TO_METERS,
                         self._runtime.settings.places_max_results,
+                        selected_concept.excluded_place_types,
                     )
                     counts[f"{radius:g}_miles"] = len(matches)
                     by_id.update({place.place_id: place for place in matches})
