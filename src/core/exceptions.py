@@ -72,8 +72,12 @@ class ProviderError(AppError):
     code = "provider_error"
     retryable = True
 
-    def __init__(self, message: str, *, provider: str, **kwargs: object) -> None:
+    def __init__(
+        self, message: str, *, provider: str, retry_after: float | None = None, **kwargs: object
+    ) -> None:
         self.provider = provider
+        # Seconds the provider asked to wait before the next try, when it said so.
+        self.retry_after = retry_after
         super().__init__(message, **kwargs)  # type: ignore[arg-type]
 
 

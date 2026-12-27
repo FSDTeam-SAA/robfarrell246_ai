@@ -22,12 +22,16 @@ async def retry_async(
     max_delay: float = 30.0,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> T:
-    """Run `operation`, retrying retryable failures up to `attempts` total tries."""
+    """Run `operation`, retrying retryable failures up to `attempts` total tries.
+
+    An error with a `retry_after` attribute (seconds) is never retried sooner than that.
+    """
     for attempt in range(1, attempts + 1):
         try:
             return await operation()
         except Exception as exc:
             if attempt >= attempts or not is_retryable(exc):
                 raise
-            await sleep(backoff_delay(attempt, base_delay, max_delay))
+            asked = getattr(exc, "retry_after", None) or 0.0
+            await sleep(max(asked, backoff_delay(attempt, base_delay, max_delay)))
     raise AssertionError("unreachable")
