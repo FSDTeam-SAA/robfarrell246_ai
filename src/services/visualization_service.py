@@ -1,16 +1,32 @@
 """Async concept visualization workflow: describe, edit, upload/fallback, and callback."""
 
+import asyncio
 import base64
 import json
+from dataclasses import dataclass
 from typing import Any
 
 from src.core.exceptions import AppError, ValidationError
 from src.llm.base import ImageEditRequest
 from src.llm.structured_output import StructuredOutputRunner
 from src.models.analysis_model import VisualizationNarrativeOutput, VisualizationResult
+from src.models.domain_config_model import ConceptDefinition
 from src.models.envelope_model import ModuleOutcome
-from src.services.execution_service import error_info
+from src.models.image_model import ImageBlob
+from src.models.project_model import Project
 from src.services.module_service import ModuleService
+
+# Each photo is one Claude call plus one image call; more at once only invites rate limits.
+MAX_PARALLEL_PHOTOS = 3
+
+
+@dataclass(frozen=True)
+class RenderedPhoto:
+    """The pictures made from one source photo."""
+
+    source_index: int
+    images: list[ImageBlob]
+    description: str
 
 
 class VisualizationService(ModuleService):
@@ -51,12 +67,15 @@ class VisualizationService(ModuleService):
                 output_upload_urls=output_upload_urls,
                 overrides=overrides,
             )
-            return await self._callback(job_id, callback_url, outcome)
+            payload = outcome.model_dump()
+            payload["job_id"] = job_id
+            return payload
 
         return self._runtime.jobs.start(
             module="visualize",
             request_id=request_id,
             work=work,
+            deliver=self._delivery(callback_url),
         ).job_id
 
     async def run(
@@ -85,35 +104,38 @@ class VisualizationService(ModuleService):
                     "At least one source image is required for visualization.",
                     module="visualize",
                 )
-            source = await self._runtime.presigned.download_image(images[0]["url"])
-            description = await StructuredOutputRunner(
-                self._runtime.llm, self._runtime.prompts
-            ).run(
-                operation="visualization_architecture",
-                output_model=VisualizationNarrativeOutput,
-                task_template="analysis/visualization_architecture.v1.jinja",
-                context={
-                    "input_json": json.dumps(
-                        {
-                            "concept_id": concept.id,
-                            "concept_name": concept.name,
-                            "project": resolved_project.model_dump(),
-                            "preserve_existing_structure": True,
-                        },
-                        default=str,
-                    )
-                },
-                images=[source],
-            )
-            rendered = await self._runtime.image.edit_image(
-                ImageEditRequest(
-                    operation="visualization_edit",
-                    source=source,
-                    prompt=description.edit_prompt,
-                    variations=self._runtime.settings.ai_render_variations,
+            photos = [
+                (index, image)
+                for index, image in enumerate(images)
+                if image.get("kind") != "floor_plan"
+            ]
+            if not photos:
+                raise ValidationError(
+                    "A photo of the space is required; a floor plan alone cannot be rendered.",
+                    module="visualize",
                 )
-            )
-            if output_upload_urls and len(output_upload_urls) != len(rendered.images):
+            # One photo gets the configured number of versions; several photos get one each.
+            variations = self._runtime.settings.ai_render_variations if len(photos) == 1 else 1
+            limit = asyncio.Semaphore(MAX_PARALLEL_PHOTOS)
+
+            async def render(index: int, image: dict[str, Any]) -> RenderedPhoto | AppError:
+                async with limit:
+                    try:
+                        return await self._render_photo(
+                            index, image["url"], concept, resolved_project, variations
+                        )
+                    except AppError as exc:
+                        return exc
+
+            finished = await asyncio.gather(*(render(index, image) for index, image in photos))
+            rendered = [item for item in finished if isinstance(item, RenderedPhoto)]
+            failures = [item for item in finished if isinstance(item, AppError)]
+            if not rendered:
+                raise failures[0]
+            for failure in failures:
+                ctx.add_error(failure)
+            blobs = [blob for photo in rendered for blob in photo.images]
+            if output_upload_urls and len(output_upload_urls) != len(blobs):
                 raise ValidationError(
                     "output_upload_urls must contain one URL per rendered variation.",
                     module="visualize",
@@ -121,36 +143,55 @@ class VisualizationService(ModuleService):
             uploaded_count = 0
             encoded: list[str] = []
             if output_upload_urls:
-                for url, image in zip(output_upload_urls, rendered.images, strict=True):
-                    await self._runtime.presigned.upload(url, image)
+                for url, blob in zip(output_upload_urls, blobs, strict=True):
+                    await self._runtime.presigned.upload(url, blob)
                     uploaded_count += 1
             else:
-                encoded = [
-                    base64.b64encode(image.data).decode("ascii") for image in rendered.images
-                ]
+                encoded = [base64.b64encode(blob.data).decode("ascii") for blob in blobs]
             return VisualizationResult(
                 images_base64=encoded,
                 uploaded_count=uploaded_count,
-                architecture_description=description.architecture_description,
+                architecture_description=rendered[0].description,
+                image_sources=[photo.source_index for photo in rendered for _ in photo.images],
             )
 
         return await self._run(
             request_id=request_id, module="visualize", overrides=overrides, work=work
         )
 
-    async def _callback(
-        self, job_id: str, callback_url: str | None, outcome: ModuleOutcome
-    ) -> dict[str, Any]:
-        payload = outcome.model_dump()
-        payload["job_id"] = job_id
-        if not callback_url:
-            return payload
-        try:
-            await self._runtime.callbacks.send(callback_url, payload)
-        except AppError as exc:
-            outcome.errors.append(error_info(exc, "callback"))
-            if outcome.results is not None:
-                outcome.status = "partial"
-            payload = outcome.model_dump()
-            payload["job_id"] = job_id
-        return payload
+    async def _render_photo(
+        self,
+        index: int,
+        url: str,
+        concept: ConceptDefinition,
+        project: Project,
+        variations: int,
+    ) -> RenderedPhoto:
+        """Describe the concept for one photo, then edit that photo."""
+        source = await self._runtime.presigned.download_image(url)
+        description = await StructuredOutputRunner(self._runtime.llm, self._runtime.prompts).run(
+            operation="visualization_architecture",
+            output_model=VisualizationNarrativeOutput,
+            task_template="analysis/visualization_architecture.v1.jinja",
+            context={
+                "input_json": json.dumps(
+                    {
+                        "concept_id": concept.id,
+                        "concept_name": concept.name,
+                        "project": project.model_dump(),
+                        "preserve_existing_structure": True,
+                    },
+                    default=str,
+                )
+            },
+            images=[source],
+        )
+        result = await self._runtime.image.edit_image(
+            ImageEditRequest(
+                operation="visualization_edit",
+                source=source,
+                prompt=description.edit_prompt,
+                variations=variations,
+            )
+        )
+        return RenderedPhoto(index, result.images, description.architecture_description)

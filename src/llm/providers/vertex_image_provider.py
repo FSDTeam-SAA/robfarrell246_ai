@@ -95,10 +95,14 @@ class VertexImageProvider(ImageProvider):
             raise LLMProviderError("Vertex image call timed out.", provider=self.name) from exc
         except genai_errors.APIError as exc:
             self._record(request, started, None, 0, "error")
+            if exc.code in {401, 403}:
+                self.credentials_rejected = True
+                logger.error("image provider rejected the API key (HTTP %d)", exc.code)
             retryable = exc.code in {408, 429} or exc.code >= 500
             raise LLMProviderError(
                 f"Vertex image returned HTTP {exc.code}.", provider=self.name, retryable=retryable
             ) from exc
+        self.credentials_rejected = False
         image = self._first_image(response)
         self._record(request, started, response.usage_metadata, 1 if image else 0, "ok")
         if image is None:

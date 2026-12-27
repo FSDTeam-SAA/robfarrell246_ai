@@ -5,12 +5,12 @@ from typing import Any
 from pydantic_core import to_jsonable_python
 
 from src.analysis.concept_selector import ConceptSelector
-from src.core.exceptions import AppError, ValidationError
+from src.core.exceptions import ValidationError
 from src.core.usage_collector import record_usage
 from src.models.envelope_model import ModuleOutcome
 from src.services.concept_service import ConceptService
 from src.services.cost_service import CostService
-from src.services.execution_service import ModuleContext, error_info
+from src.services.execution_service import ModuleContext
 from src.services.fit_score_service import FitScoreService
 from src.services.market_service import MarketService
 from src.services.module_service import ModuleService
@@ -65,20 +65,13 @@ class PipelineService(ModuleService):
             )
             payload = outcome.model_dump()
             payload["job_id"] = job_id
-            if not callback_url:
-                return payload
-            try:
-                await self._runtime.callbacks.send(callback_url, payload)
-            except AppError as exc:
-                outcome.errors.append(error_info(exc, "callback"))
-                if outcome.results is not None:
-                    outcome.status = "partial"
-                payload = outcome.model_dump()
-                payload["job_id"] = job_id
             return payload
 
         return self._runtime.jobs.start(
-            module="analysis_run", request_id=request_id, work=work
+            module="analysis_run",
+            request_id=request_id,
+            work=work,
+            deliver=self._delivery(callback_url),
         ).job_id
 
     async def run(

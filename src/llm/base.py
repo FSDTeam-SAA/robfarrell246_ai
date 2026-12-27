@@ -68,6 +68,8 @@ class ImageProvider(ABC):
     """Image editing / generation model."""
 
     name: str
+    # True after the provider rejected the credentials, until a call succeeds again.
+    credentials_rejected: bool = False
 
     @property
     @abstractmethod

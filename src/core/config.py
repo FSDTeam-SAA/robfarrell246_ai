@@ -163,6 +163,13 @@ class Settings(BaseSettings):
         return vertex_key or self.google_api_key.get_secret_value(), True
 
     @property
+    def has_image_key(self) -> bool:
+        """Whether images have a key of their own instead of the shared Maps key."""
+        return bool(
+            self.gemini_api_key.get_secret_value() or self.vertex_api_key.get_secret_value()
+        )
+
+    @property
     def docs_enabled(self) -> bool:
         """Expose OpenAPI docs without the internal secret outside production."""
         return self.environment != "production"

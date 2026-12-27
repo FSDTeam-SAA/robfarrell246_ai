@@ -97,3 +97,13 @@ async def test_client_error_not_retried() -> None:
     with pytest.raises(LLMProviderError) as info:
         await provider.edit_image(edit_request(1))
     assert info.value.retryable is False and len(models.calls) == 1
+
+
+async def test_a_rejected_key_is_remembered_until_a_call_succeeds() -> None:
+    denied = genai_errors.ClientError(401, {"error": {"message": "no"}})
+    provider, _ = make_provider([denied, image_response()])
+    with pytest.raises(LLMProviderError):
+        await provider.edit_image(edit_request(1))
+    assert provider.credentials_rejected is True
+    await provider.edit_image(edit_request(1))
+    assert provider.credentials_rejected is False

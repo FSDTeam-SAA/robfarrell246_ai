@@ -10,6 +10,8 @@ NUMBER_PATTERN = re.compile(r"(?<![A-Za-z])\$?\d[\d,]*(?:\.\d+)?%?")
 
 # A narrative may round a supplied value to this many decimal places (67.43 -> 67 or 67.4).
 _ROUNDING_PLACES = (0, 1, 2)
+# A ratio is only rounded to two: 0.25 written as 0.3 would let an invented "30%" through.
+_RATIO_ROUNDING_PLACES = (2,)
 
 
 def _value(token: str) -> Decimal | None:
@@ -30,7 +32,7 @@ def _canonical(value: Decimal) -> str:
 def _rounded(value: Decimal) -> set[str]:
     """The value plus its roundings: restating a supplied number less precisely adds no fact."""
     forms = {_canonical(value)}
-    for places in _ROUNDING_PLACES:
+    for places in _ROUNDING_PLACES if abs(value) >= 1 else _RATIO_ROUNDING_PLACES:
         forms.add(_canonical(value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)))
     return forms
 

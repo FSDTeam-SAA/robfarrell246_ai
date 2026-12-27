@@ -3,10 +3,16 @@
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from src.core.exceptions import ConfigError, ProviderNotConfiguredError, ValidationError
+from src.core.exceptions import (
+    AppError,
+    ConfigError,
+    ProviderNotConfiguredError,
+    ValidationError,
+)
 from src.models.domain_config_model import ConceptDefinition, ConfigOverrides
 from src.models.project_model import Project
-from src.services.execution_service import ExecutionService, ModuleContext
+from src.services.execution_service import ExecutionService, ModuleContext, error_info
+from src.services.job_service import JobDelivery
 from src.services.project_service import ProjectService
 from src.services.runtime_service import RuntimeService
 
@@ -48,6 +54,22 @@ class ModuleService:
             raise ProviderNotConfiguredError(
                 f"PROVIDER_NOT_CONFIGURED: set {variable_hint}.",
             )
+
+    def _delivery(self, callback_url: str | None) -> JobDelivery | None:
+        """Return the signed-callback step of an async job, or None when the caller polls."""
+        if not callback_url:
+            return None
+
+        async def deliver(payload: dict[str, Any]) -> dict[str, Any]:
+            try:
+                await self._runtime.callbacks.send(callback_url, payload)
+            except AppError as exc:
+                errors = [*payload.get("errors", []), error_info(exc, "callback").model_dump()]
+                status = "failed" if payload.get("results") is None else "partial"
+                return {**payload, "errors": errors, "status": status}
+            return payload
+
+        return deliver
 
     async def _run(
         self,

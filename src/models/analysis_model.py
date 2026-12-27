@@ -97,6 +97,8 @@ class VisualizationResult(BaseModel):
     images_base64: list[str] = Field(default_factory=list)
     uploaded_count: int = Field(default=0, ge=0)
     architecture_description: str
+    # For each picture, the position in the request's images[] of the photo it was made from.
+    image_sources: list[int] = Field(default_factory=list)
 
 
 class MarketNarrativeOutput(BaseModel):

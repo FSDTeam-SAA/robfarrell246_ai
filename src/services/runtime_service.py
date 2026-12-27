@@ -35,8 +35,11 @@ from src.rag.embeddings.base import EmbeddingProvider
 from src.rag.embeddings.vertex_embedding_provider import VertexEmbeddingProvider
 from src.services.job_service import JobService
 from src.utils.inflight_registry import InflightRegistry
+from src.utils.url_guard import host_matches
 
 logger = get_logger(__name__)
+# Where the backend stores the photos it sends for rendering.
+PHOTO_HOST = "res.cloudinary.com"
 
 
 @dataclass
@@ -98,9 +101,21 @@ class RuntimeService:
         return runtime
 
     def warn_on_open_allowlists(self) -> None:
-        """Log once at startup when outbound URL allowlists are unrestricted."""
+        """Log once at startup when outbound URL or image settings look wrong."""
         if not self.settings.ai_fetch_allowed_hosts:
             logger.warning("AI_FETCH_ALLOWED_HOSTS is empty: presigned URLs allow any host")
+        elif not any(
+            host_matches(PHOTO_HOST, allowed) for allowed in self.settings.ai_fetch_allowed_hosts
+        ):
+            logger.warning(
+                "AI_FETCH_ALLOWED_HOSTS does not include %s: property photos cannot be rendered",
+                PHOTO_HOST,
+            )
+        if self.image.is_configured and not self.settings.has_image_key:
+            logger.warning(
+                "Neither GEMINI_API_KEY nor VERTEX_API_KEY is set: renderings use GOOGLE_API_KEY, "
+                "which Vertex AI normally rejects"
+            )
         if not callback_allowed_hosts(self.settings):
             logger.warning("No callback host allowlist: callbacks to any host are allowed")
 
@@ -120,7 +135,9 @@ class RuntimeService:
             "google_routes": state(self.routing.is_configured),
             "census_geocoder": state(self.demographics.is_configured),
             "census_acs": state(bool(census_acs)),
-            "vertex_image": state(self.image.is_configured),
+            "vertex_image": (
+                "error" if self.image.credentials_rejected else state(self.image.is_configured)
+            ),
             "vertex_embedding": state(self.embedding.is_configured),
             "backend_api": state(self.backend.is_configured),
             "callback_signing": state(self.callbacks.is_configured),
