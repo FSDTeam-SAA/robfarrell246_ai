@@ -13,6 +13,7 @@ from src.core.usage_collector import usage_scope
 from src.llm.base import ImageEditRequest
 from src.llm.providers.vertex_image_provider import VertexImageProvider
 from src.models.image_model import ImageBlob
+from src.utils.retry import retry_async
 from tests.fakes import PNG_BYTES
 
 PRICING = load_pricing(PROJECT_ROOT / "configs" / "visionitforme" / "provider_pricing.yaml")
@@ -97,3 +98,63 @@ async def test_client_error_not_retried() -> None:
     with pytest.raises(LLMProviderError) as info:
         await provider.edit_image(edit_request(1))
     assert info.value.retryable is False and len(models.calls) == 1
+
+
+async def test_a_rejected_key_is_remembered_until_a_call_succeeds() -> None:
+    denied = genai_errors.ClientError(401, {"error": {"message": "no"}})
+    provider, _ = make_provider([denied, image_response()])
+    with pytest.raises(LLMProviderError):
+        await provider.edit_image(edit_request(1))
+    assert provider.credentials_rejected is True
+    await provider.edit_image(edit_request(1))
+    assert provider.credentials_rejected is False
+
+
+def quota_error(message: str, *details: dict[str, Any]) -> genai_errors.ClientError:
+    body = {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": message}
+    return genai_errors.ClientError(429, {"error": {**body, "details": list(details)}})
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        quota_error("Quota exceeded for metric: free_tier_requests, limit: 0, model: x"),
+        quota_error("Quota exceeded", {"violations": [{"quotaId": "RequestsPerDayPerModel"}]}),
+    ],
+)
+async def test_used_up_quota_is_not_retried(error: genai_errors.ClientError) -> None:
+    provider, models = make_provider([error])
+    with pytest.raises(LLMProviderError) as info:
+        await provider.edit_image(edit_request(1))
+    assert info.value.code == "image_quota_exhausted" and info.value.retryable is False
+    assert len(models.calls) == 1
+
+
+async def test_minute_limit_waits_as_long_as_google_asks(monkeypatch: pytest.MonkeyPatch) -> None:
+    waits: list[float] = []
+
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setitem(retry_async.__kwdefaults__, "sleep", sleep)
+    busy = quota_error("Too many, limit: 10, model: x", {"retryDelay": "7s"})
+    provider, models = make_provider([busy, image_response()])
+    await provider.edit_image(edit_request(1))
+    assert waits == [7.0] and len(models.calls) == 2
+
+
+async def test_a_long_wait_is_reported_instead_of_waited_for() -> None:
+    provider, models = make_provider([quota_error("Too many", {"retryDelay": "90s"})])
+    with pytest.raises(LLMProviderError) as info:
+        await provider.edit_image(edit_request(1))
+    assert info.value.code == "image_rate_limited" and len(models.calls) == 1
+
+
+async def test_an_unknown_gemini_key_counts_as_rejected() -> None:
+    invalid = genai_errors.ClientError(
+        400, {"error": {"message": "bad key", "details": [{"reason": "API_KEY_INVALID"}]}}
+    )
+    provider, _ = make_provider([invalid])
+    with pytest.raises(LLMProviderError) as info:
+        await provider.edit_image(edit_request(1))
+    assert info.value.code == "image_key_rejected" and provider.credentials_rejected is True

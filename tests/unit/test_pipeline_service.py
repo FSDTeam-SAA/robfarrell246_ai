@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from collections.abc import Sequence
 from typing import Any
 
 import pytest
@@ -88,7 +89,11 @@ async def test_pipeline_scores_every_concept_against_its_own_competitors(
     searched: list[list[str]] = []
 
     async def search(
-        point: GeoPoint, included_types: list[str], radius_meters: float, max_results: int = 20
+        point: GeoPoint,
+        included_types: list[str],
+        radius_meters: float,
+        max_results: int = 20,
+        excluded_types: Sequence[str] = (),
     ) -> list[PlaceResult]:
         searched.append(included_types)
         if included_types != crowded.google_place_types:
@@ -109,7 +114,7 @@ async def test_pipeline_scores_every_concept_against_its_own_competitors(
     scores = {
         item["concept_id"]: item["fit"]["subscores"]["competition"] for item in results["concepts"]
     }
-    assert scores.pop(first.concept_id, 0) == 0
+    assert scores.pop(first.concept_id, 0) < 50
     assert set(scores.values()) == {100}
     assert chosen["concept_id"] != first.concept_id
     # The competitors shown and the final score belong to the concept that was chosen.

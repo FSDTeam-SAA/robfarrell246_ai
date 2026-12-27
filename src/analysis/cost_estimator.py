@@ -5,6 +5,12 @@ from src.models.analysis_model import CostEstimateResult
 from src.models.domain_config_model import ConceptDefinition, ResolvedConfig
 from src.models.project_model import Project
 
+CONDITION_LABELS = {
+    "shell": "Shell space",
+    "vanilla_box": "Vanilla box space",
+    "second_gen": "Second-generation space",
+}
+
 
 class CostEstimator:
     """Apply cost-profile, condition, TI, and landlord-work facts deterministically."""
@@ -39,8 +45,9 @@ class CostEstimator:
             credits_usd=round(credits, 2),
             condition_multiplier=multiplier,
             drivers=[
-                f"{project.sqft:.0f} sqft x {concept.cost_profile_id} cost profile",
-                f"{condition} condition multiplier ({multiplier:.2f})",
-                f"TI and landlord-work credits (${credits:,.0f})",
+                f"{project.sqft:,.0f} sq ft at the {profile.label} build-out rate",
+                f"{CONDITION_LABELS.get(condition, condition)}: "
+                f"{multiplier:.0%} of the full build-out cost",
+                f"TI allowance and landlord work: ${credits:,.0f}",
             ],
         )

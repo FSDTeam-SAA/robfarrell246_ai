@@ -1,6 +1,6 @@
 """In-memory fakes for every provider boundary; no network access belongs here."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from src.core.usage_collector import UsageRecord, record_usage
@@ -118,7 +118,12 @@ class FakePOI(POIProvider):
         return True
 
     async def search_nearby(
-        self, center: GeoPoint, place_types: list[str], radius_meters: float, max_results: int
+        self,
+        center: GeoPoint,
+        place_types: list[str],
+        radius_meters: float,
+        max_results: int,
+        excluded_types: Sequence[str] = (),
     ) -> list[PlaceResult]:
         self.calls.append((place_types, radius_meters))
         return self.places[:max_results]

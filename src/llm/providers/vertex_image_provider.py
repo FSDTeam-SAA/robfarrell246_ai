@@ -1,6 +1,7 @@
 """Vertex AI image-editing adapter (google-genai, vertexai=True); prompt wording goes elsewhere."""
 
 import asyncio
+import re
 import time
 from typing import Any
 
@@ -18,6 +19,13 @@ from src.utils.retry import retry_async
 
 logger = get_logger(__name__)
 MAX_ATTEMPTS = 3
+# A longer wait than this is not worth holding the job for; the user can try again later.
+MAX_RETRY_WAIT_SECONDS = 20.0
+
+# Codes the backend turns into a reason for the user; plain failures keep `llm_provider_error`.
+KEY_REJECTED = "image_key_rejected"
+QUOTA_EXHAUSTED = "image_quota_exhausted"
+RATE_LIMITED = "image_rate_limited"
 
 
 def build_genai_client(api_key: str, *, use_vertex: bool = True) -> genai.Client:
@@ -27,6 +35,39 @@ def build_genai_client(api_key: str, *, use_vertex: bool = True) -> genai.Client
 
 def _is_retryable(exc: Exception) -> bool:
     return isinstance(exc, LLMProviderError) and exc.retryable
+
+
+def _error_body(exc: genai_errors.APIError) -> dict[str, Any]:
+    """Return Google's error object, whether or not it is wrapped in an "error" key."""
+    body = exc.details if isinstance(exc.details, dict) else {}
+    inner = body.get("error", body)
+    return inner if isinstance(inner, dict) else {}
+
+
+def _is_key_rejected(exc: genai_errors.APIError) -> bool:
+    # The Gemini API answers an unknown key with 400 API_KEY_INVALID instead of 401.
+    return exc.code in {401, 403} or (
+        exc.code == 400 and "API_KEY_INVALID" in str(_error_body(exc).get("details"))
+    )
+
+
+def _is_quota_exhausted(body: dict[str, Any]) -> bool:
+    """Whether waiting a moment cannot help: no quota at all, or the daily quota is used up."""
+    if re.search(r"limit: 0(?![\d.])", str(body.get("message", ""))):
+        return True
+    return any(
+        "PerDay" in str(violation.get("quotaId", ""))
+        for item in body.get("details") or []
+        for violation in item.get("violations") or []
+    )
+
+
+def _retry_delay(body: dict[str, Any]) -> float | None:
+    """Return the wait Google asks for, in seconds."""
+    for item in body.get("details") or []:
+        if match := re.fullmatch(r"(\d+(?:\.\d+)?)s", str(item.get("retryDelay", ""))):
+            return float(match.group(1))
+    return None
 
 
 class VertexImageProvider(ImageProvider):
@@ -95,10 +136,8 @@ class VertexImageProvider(ImageProvider):
             raise LLMProviderError("Vertex image call timed out.", provider=self.name) from exc
         except genai_errors.APIError as exc:
             self._record(request, started, None, 0, "error")
-            retryable = exc.code in {408, 429} or exc.code >= 500
-            raise LLMProviderError(
-                f"Vertex image returned HTTP {exc.code}.", provider=self.name, retryable=retryable
-            ) from exc
+            raise self._provider_error(exc) from exc
+        self.credentials_rejected = False
         image = self._first_image(response)
         self._record(request, started, response.usage_metadata, 1 if image else 0, "ok")
         if image is None:
@@ -106,6 +145,42 @@ class VertexImageProvider(ImageProvider):
                 "Vertex image response contained no image.", provider=self.name, retryable=True
             )
         return image
+
+    def _provider_error(self, exc: genai_errors.APIError) -> LLMProviderError:
+        """Say what went wrong and whether another try can help."""
+        if _is_key_rejected(exc):
+            self.credentials_rejected = True
+            logger.error("image provider rejected the API key (HTTP %d)", exc.code)
+            return LLMProviderError(
+                f"Google rejected the image API key (HTTP {exc.code}). Check the key.",
+                provider=self.name,
+                code=KEY_REJECTED,
+                retryable=False,
+            )
+        if exc.code == 429:
+            body = _error_body(exc)
+            if _is_quota_exhausted(body):
+                logger.error("image quota is used up or zero: check the Google plan and billing")
+                return LLMProviderError(
+                    f"The Google image quota for {self._model} is used up or 0. "
+                    "Check the plan and billing of the key's project.",
+                    provider=self.name,
+                    code=QUOTA_EXHAUSTED,
+                    retryable=False,
+                )
+            delay = _retry_delay(body)
+            return LLMProviderError(
+                "Google is limiting image requests (HTTP 429).",
+                provider=self.name,
+                code=RATE_LIMITED,
+                retryable=delay is None or delay <= MAX_RETRY_WAIT_SECONDS,
+                retry_after=delay,
+            )
+        return LLMProviderError(
+            f"Vertex image returned HTTP {exc.code}.",
+            provider=self.name,
+            retryable=exc.code == 408 or exc.code >= 500,
+        )
 
     @staticmethod
     def _first_image(response: Any) -> ImageBlob | None:

@@ -5,12 +5,12 @@ from typing import Any
 from pydantic_core import to_jsonable_python
 
 from src.analysis.concept_selector import ConceptSelector
-from src.core.exceptions import AppError, ValidationError
+from src.core.exceptions import ValidationError
 from src.core.usage_collector import record_usage
 from src.models.envelope_model import ModuleOutcome
 from src.services.concept_service import ConceptService
 from src.services.cost_service import CostService
-from src.services.execution_service import ModuleContext, error_info
+from src.services.execution_service import ModuleContext
 from src.services.fit_score_service import FitScoreService
 from src.services.market_service import MarketService
 from src.services.module_service import ModuleService
@@ -65,20 +65,13 @@ class PipelineService(ModuleService):
             )
             payload = outcome.model_dump()
             payload["job_id"] = job_id
-            if not callback_url:
-                return payload
-            try:
-                await self._runtime.callbacks.send(callback_url, payload)
-            except AppError as exc:
-                outcome.errors.append(error_info(exc, "callback"))
-                if outcome.results is not None:
-                    outcome.status = "partial"
-                payload = outcome.model_dump()
-                payload["job_id"] = job_id
             return payload
 
         return self._runtime.jobs.start(
-            module="analysis_run", request_id=request_id, work=work
+            module="analysis_run",
+            request_id=request_id,
+            work=work,
+            deliver=self._delivery(callback_url),
         ).job_id
 
     async def run(
@@ -114,6 +107,11 @@ class PipelineService(ModuleService):
             # The market search needs a concept to know which businesses compete, so without a
             # requested one the best match on the property facts alone is used.
             resolved_project = await self._project(project, project_ref_id)
+            preferences = ConceptSelector().preferences(
+                project=resolved_project, config=context.config
+            )
+            if preferences:
+                results["preferences"] = preferences.model_dump()
             market_concept_id = concept_id or resolved_project.concept_id
             if not market_concept_id:
                 selector = ConceptSelector()
@@ -133,6 +131,13 @@ class PipelineService(ModuleService):
                 **common, market_snapshot=market
             )
             concepts = collect("concepts", concept_outcome) or []
+            if preferences:
+                preferences.also_fit = ConceptSelector().also_fit(
+                    project=resolved_project,
+                    config=context.config,
+                    recommended_ids=[item["concept_id"] for item in concepts],
+                )
+                results["preferences"] = preferences.model_dump()
             chosen_id = concept_id or (
                 concepts[0].get("concept_id") if concepts else market_concept_id
             )
@@ -151,12 +156,21 @@ class PipelineService(ModuleService):
                 # Same score, now with its written strengths and risks.
                 concepts[0]["fit"] = fit
             cost_outcome = await CostService(self._runtime).run(**common, concept_id=chosen_id)
-            collect("cost", cost_outcome)
+            cost = collect("cost", cost_outcome)
+            for item in concepts:
+                if cost and item.get("concept_id") == chosen_id:
+                    # Same range, now with its written drivers.
+                    item["cost"] = cost
             space_outcome = await SpacePlanService(self._runtime).run(
                 **common, concept_id=chosen_id, images=[]
             )
             collect("space_plan", space_outcome)
-            report_outcome = await ReportService(self._runtime).run(**common, report_inputs=results)
+            report_inputs = dict(results)
+            if resolved_project.owner_notes:
+                report_inputs["owner_notes"] = resolved_project.owner_notes
+            report_outcome = await ReportService(self._runtime).run(
+                **common, report_inputs=report_inputs
+            )
             collect("report", report_outcome)
             return results
 

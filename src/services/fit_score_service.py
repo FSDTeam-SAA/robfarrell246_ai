@@ -3,10 +3,38 @@
 import json
 
 from src.analysis.fit_scorer import FitScorer
+from src.analysis.narrative_facts import plain_facts
 from src.core.exceptions import AppError
 from src.llm.structured_output import StructuredOutputRunner
 from src.models.analysis_model import FitNarrativeOutput, FitScoreResult, MarketSnapshot
 from src.services.module_service import ModuleService
+from src.utils.geo_math import miles_between
+
+NEAREST_COMPETITORS = 8
+
+
+def explanation_facts(score: FitScoreResult, market: MarketSnapshot | None) -> dict[str, object]:
+    """Return the score plus, when known, the competitors behind its competition part."""
+    facts: dict[str, object] = {"score": score.model_dump()}
+    if market is None or market.competitor_concept_id not in (None, score.concept_id):
+        return facts
+    origin = market.location
+    nearest = sorted(
+        (
+            round(miles_between(origin.lat, origin.lng, place.location.lat, place.location.lng), 2),
+            place.name,
+        )
+        for place in market.competitors
+        if place.name
+    )
+    facts["competitors"] = {
+        "counts_by_radius": market.competitor_counts_by_radius,
+        "count_limit": market.competitor_count_limit,
+        "nearest": [
+            {"name": name, "miles": miles} for miles, name in nearest[:NEAREST_COMPETITORS]
+        ],
+    }
+    return facts
 
 
 class FitScoreService(ModuleService):
@@ -43,8 +71,10 @@ class FitScoreService(ModuleService):
                 ).run(
                     operation="fit_explanation",
                     output_model=FitNarrativeOutput,
-                    task_template="analysis/fit_explanation.v1.jinja",
-                    context={"input_json": json.dumps(result.model_dump())},
+                    task_template="analysis/fit_explanation.v2.jinja",
+                    context={
+                        "input_json": json.dumps(plain_facts(explanation_facts(result, market)))
+                    },
                 )
                 result.strengths = narrative.strengths
                 result.weaknesses = narrative.weaknesses

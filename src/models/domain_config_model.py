@@ -44,6 +44,8 @@ class ConceptDefinition(BaseModel):
     name: str
     category: str
     google_place_types: list[str] = Field(min_length=1)
+    # Businesses mainly of these types are not competitors, even when Google also tags them so.
+    excluded_place_types: list[str] = Field(default_factory=list)
     min_sqft: float = Field(gt=0)
     max_sqft: float = Field(gt=0)
     min_ceiling_ft: float = Field(gt=0)
@@ -79,6 +81,8 @@ class ScoringWeights(BaseModel):
 class CostProfile(BaseModel):
     """Formula inputs for one concept's tenant-improvement cost range."""
 
+    # Plain-language name used in cost explanations.
+    label: str = "standard"
     low_per_sqft: float = Field(gt=0)
     high_per_sqft: float = Field(gt=0)
 

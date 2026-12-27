@@ -53,6 +53,19 @@ class ProjectSchema(BaseModel):
     tenant_budget_usd: float | None = Field(default=None, ge=0)
     concept_id: str | None = Field(default=None, max_length=64)
     excluded_concept_ids: list[str] = []
+    priority_concept_ids: list[str] = Field(
+        default=[],
+        max_length=50,
+        description="Concepts the owner named; ranked first when they fit",
+    )
+    preferred_concept_ids: list[str] = Field(
+        default=[],
+        max_length=50,
+        description="Concepts of the owner's preferred categories; ranked before all others",
+    )
+    owner_notes: str | None = Field(
+        default=None, max_length=2000, description="Owner's wishes; used in wording, not in scores"
+    )
 
     @model_validator(mode="after")
     def _lat_lng_together(self) -> "ProjectSchema":

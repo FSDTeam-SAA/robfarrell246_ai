@@ -6,9 +6,13 @@ from collections.abc import Awaitable, Callable
 from uuid import uuid4
 
 from src.core.exceptions import JobError, NotFoundError
+from src.core.logger import get_logger
 from src.models.job_model import JobRecord
 
 JobWork = Callable[[str], Awaitable[dict]]
+# Sends a finished payload to the caller and returns it, with any delivery error added.
+JobDelivery = Callable[[dict], Awaitable[dict]]
+logger = get_logger(__name__)
 
 
 class JobService:
@@ -24,8 +28,18 @@ class JobService:
         self._keys: dict[str, str] = {}
         self._tasks: dict[str, asyncio.Task[None]] = {}
 
-    def start(self, *, module: str, request_id: str, work: JobWork) -> JobRecord:
-        """Accept a job or return the retained job for the same module/request pair."""
+    def start(
+        self,
+        *,
+        module: str,
+        request_id: str,
+        work: JobWork,
+        deliver: JobDelivery | None = None,
+    ) -> JobRecord:
+        """Accept a job or return the retained job for the same module/request pair.
+
+        `deliver` runs after the job ends for any reason, so a timeout is reported too.
+        """
         self._purge_expired()
         key = f"{module}:{request_id}"
         existing_id = self._keys.get(key)
@@ -39,7 +53,7 @@ class JobService:
         )
         self._jobs[job.job_id] = job
         self._keys[key] = job.job_id
-        self._tasks[job.job_id] = asyncio.create_task(self._execute(job.job_id, work))
+        self._tasks[job.job_id] = asyncio.create_task(self._execute(job.job_id, work, deliver))
         return job
 
     def get(self, job_id: str) -> JobRecord:
@@ -50,28 +64,32 @@ class JobService:
         except KeyError as exc:
             raise NotFoundError("Async job was not found or has expired.") from exc
 
-    async def _execute(self, job_id: str, work: JobWork) -> None:
+    async def _execute(self, job_id: str, work: JobWork, deliver: JobDelivery | None) -> None:
         job = self._jobs[job_id]
         job.status = "running"
         try:
             async with self._semaphore:
                 result = await asyncio.wait_for(work(job_id), timeout=self._timeout_seconds)
-            job.result = result
-            job.status = result.get("status", "failed")
         except TimeoutError:
-            job.status = "failed"
-            job.result = self._error_result(job, "Async job timed out.", retryable=True)
+            result = self._error_result(job, "Async job timed out.", retryable=True)
         except Exception as exc:  # noqa: BLE001 - keep background errors observable to clients
             error = exc if isinstance(exc, JobError) else JobError("Async job failed.")
-            job.status = "failed"
-            job.result = self._error_result(job, error.message, retryable=error.retryable)
+            result = self._error_result(job, error.message, retryable=error.retryable)
+        try:
+            if deliver:
+                result = await deliver(result)
+        except Exception:  # noqa: BLE001 - the result stays readable through GET /v1/jobs
+            logger.exception("job delivery failed module=%s", job.module)
         finally:
+            job.result = result
+            job.status = result.get("status", "failed")
             self._tasks.pop(job_id, None)
 
     @staticmethod
     def _error_result(job: JobRecord, message: str, *, retryable: bool) -> dict:
         return {
             "request_id": job.request_id,
+            "job_id": job.job_id,
             "status": "failed",
             "results": None,
             "errors": [

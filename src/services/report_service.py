@@ -3,6 +3,7 @@
 import json
 from typing import Any
 
+from src.analysis.narrative_facts import plain_facts
 from src.analysis.number_validator import allowed_numbers, validate_narrative_numbers
 from src.core.exceptions import AppError, LLMOutputError
 from src.llm.structured_output import StructuredOutputRunner
@@ -30,7 +31,7 @@ class ReportService(ModuleService):
                 raise RuntimeError("Report execution context missing")
             # Resolve project ownership even though the narrative may be precomputed.
             await self._project(project, project_ref_id)
-            payload = json.dumps(report_inputs, sort_keys=True)
+            payload = json.dumps(plain_facts(report_inputs), sort_keys=True)
             allowed = allowed_numbers(payload)
             rejection: LLMOutputError | None = None
             for _ in range(2):
@@ -40,7 +41,7 @@ class ReportService(ModuleService):
                     ).run(
                         operation="report_narrative",
                         output_model=ReportNarrative,
-                        task_template="analysis/report_narrative.v1.jinja",
+                        task_template="analysis/report_narrative.v3.jinja",
                         context={"input_json": payload},
                         max_attempts=1,
                     )

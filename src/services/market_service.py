@@ -2,6 +2,7 @@
 
 import json
 
+from src.analysis.narrative_facts import plain_facts
 from src.core.exceptions import AppError, ValidationError
 from src.llm.structured_output import StructuredOutputRunner
 from src.models.analysis_model import MarketNarrativeOutput, MarketSnapshot
@@ -68,6 +69,7 @@ class MarketService(ModuleService):
                         selected_concept.google_place_types,
                         radius * MILES_TO_METERS,
                         self._runtime.settings.places_max_results,
+                        selected_concept.excluded_place_types,
                     )
                     counts[f"{radius:g}_miles"] = len(matches)
                     by_id.update({place.place_id: place for place in matches})
@@ -93,6 +95,7 @@ class MarketService(ModuleService):
                 competitors=competitors,
                 routes=routes,
                 competitor_counts_by_radius=counts,
+                competitor_count_limit=self._runtime.settings.places_max_results,
             )
             try:
                 narrative = await StructuredOutputRunner(
@@ -101,7 +104,9 @@ class MarketService(ModuleService):
                     operation="market_summary",
                     output_model=MarketNarrativeOutput,
                     task_template="analysis/market_summary.v1.jinja",
-                    context={"input_json": json.dumps(snapshot.model_dump(), default=str)},
+                    context={
+                        "input_json": json.dumps(plain_facts(snapshot.model_dump()), default=str)
+                    },
                 )
                 snapshot.summary = narrative.summary
             except AppError as exc:
