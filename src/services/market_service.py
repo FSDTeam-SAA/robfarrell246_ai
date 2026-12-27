@@ -2,6 +2,7 @@
 
 import json
 
+from src.analysis.narrative_facts import plain_facts
 from src.core.exceptions import AppError, ValidationError
 from src.llm.structured_output import StructuredOutputRunner
 from src.models.analysis_model import MarketNarrativeOutput, MarketSnapshot
@@ -103,7 +104,9 @@ class MarketService(ModuleService):
                     operation="market_summary",
                     output_model=MarketNarrativeOutput,
                     task_template="analysis/market_summary.v1.jinja",
-                    context={"input_json": json.dumps(snapshot.model_dump(), default=str)},
+                    context={
+                        "input_json": json.dumps(plain_facts(snapshot.model_dump()), default=str)
+                    },
                 )
                 snapshot.summary = narrative.summary
             except AppError as exc:

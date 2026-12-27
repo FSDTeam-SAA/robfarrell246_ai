@@ -14,7 +14,7 @@ from src.models.image_model import ImageBlob
 
 T = TypeVar("T", bound=BaseModel)
 logger = get_logger(__name__)
-BASE_SYSTEM_TEMPLATE = "analysis/system_base.v1.jinja"
+BASE_SYSTEM_TEMPLATE = "analysis/system_base.v2.jinja"
 
 
 class StructuredOutputRunner:

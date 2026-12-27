@@ -10,6 +10,13 @@ from src.models.analysis_model import (
 from src.models.domain_config_model import ConceptDefinition, ResolvedConfig
 from src.models.project_model import Project
 
+# A space this much smaller or larger than the usual range can still work, with a note.
+SIZE_TOLERANCE = 0.1
+
+
+def _allowed_size(concept: ConceptDefinition) -> tuple[float, float]:
+    return concept.min_sqft * (1 - SIZE_TOLERANCE), concept.max_sqft * (1 + SIZE_TOLERANCE)
+
 
 class ConceptSelector:
     """Reject impossible concepts before ranking the remaining candidates."""
@@ -128,11 +135,23 @@ class ConceptSelector:
             ("heavy plumbing", needs.heavy_plumbing, project.infrastructure.has_heavy_plumbing),
             ("a drive-thru", needs.drive_thru, project.drive_thru),
         )
-        return [
+        size_note = ConceptSelector.size_note(project, concept)
+        return ([size_note] if size_note else []) + [
             f"Needs {label}: " + ("not in the space" if actual is False else "not confirmed")
             for label, required, actual in checks
             if required and not actual
         ]
+
+    @staticmethod
+    def size_note(project: Project, concept: ConceptDefinition) -> str | None:
+        """Say so when the space is a little outside the usual size; None when it is inside."""
+        if project.sqft is None or concept.min_sqft <= project.sqft <= concept.max_sqft:
+            return None
+        side = "smaller" if project.sqft < concept.min_sqft else "larger"
+        return (
+            f"Slightly {side} than usual: {concept.name} spaces are typically "
+            f"{concept.min_sqft:,.0f} to {concept.max_sqft:,.0f} sq ft."
+        )
 
     @staticmethod
     def no_match_reason(*, project: Project, config: ResolvedConfig) -> str:
@@ -143,8 +162,8 @@ class ConceptSelector:
             if concept.id not in project.excluded_concept_ids
         ]
         if project.sqft is not None and concepts:
-            smallest = min(concept.min_sqft for concept in concepts)
-            largest = max(concept.max_sqft for concept in concepts)
+            smallest = min(_allowed_size(concept)[0] for concept in concepts)
+            largest = max(_allowed_size(concept)[1] for concept in concepts)
             if not smallest <= project.sqft <= largest:
                 return (
                     f"No tenant concept fits a {project.sqft:,.0f} sq ft space. Supported sizes "
@@ -163,7 +182,8 @@ class ConceptSelector:
         # plumbing lowers the physical score instead: the restaurant cost profile includes them.
         needs = concept.requirements
         amps = project.infrastructure.electrical_amps
-        if project.sqft is not None and not concept.min_sqft <= project.sqft <= concept.max_sqft:
+        smallest, largest = _allowed_size(concept)
+        if project.sqft is not None and not smallest <= project.sqft <= largest:
             return (
                 f"Needs {concept.min_sqft:,.0f} to {concept.max_sqft:,.0f} sq ft; "
                 f"this space has {project.sqft:,.0f}."

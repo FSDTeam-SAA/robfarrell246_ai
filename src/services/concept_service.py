@@ -5,6 +5,7 @@ import json
 from src.analysis.concept_selector import ConceptSelector
 from src.analysis.cost_estimator import CostEstimator
 from src.analysis.fit_scorer import FitScorer
+from src.analysis.narrative_facts import plain_facts
 from src.core.exceptions import AppError, LLMOutputError
 from src.llm.structured_output import StructuredOutputRunner
 from src.models.analysis_model import ConceptNarrativeOutput, ConceptRecommendation, MarketSnapshot
@@ -38,6 +39,10 @@ class ConceptService(ModuleService):
                 selected = ConceptSelector().select(
                     project=resolved_project, config=ctx.config, market=market, limit=3
                 )
+            for item in selected:
+                item.size_note = ConceptSelector.size_note(
+                    resolved_project, ctx.config.config.concepts[item.concept_id]
+                )
             if resolved_project.sqft is not None:
                 for item in selected:
                     item.cost = CostEstimator().estimate(
@@ -70,7 +75,7 @@ class ConceptService(ModuleService):
                     operation="concept_rationale",
                     output_model=ConceptNarrativeOutput,
                     task_template="analysis/concept_rationale.v2.jinja",
-                    context={"input_json": json.dumps(facts)},
+                    context={"input_json": json.dumps(plain_facts(facts, keep_ids=True))},
                 )
                 written = {item.concept_id: item for item in narrative.rationales}
                 unexpected = set(written) - allowed_ids

@@ -3,6 +3,7 @@
 import json
 
 from src.analysis.cost_estimator import CostEstimator
+from src.analysis.narrative_facts import plain_facts
 from src.analysis.number_validator import allowed_numbers, validate_narrative_numbers
 from src.core.exceptions import AppError, LLMOutputError
 from src.llm.structured_output import StructuredOutputRunner
@@ -33,7 +34,7 @@ class CostService(ModuleService):
             result = CostEstimator().estimate(
                 project=resolved_project, concept=concept, config=ctx.config
             )
-            payload = result.model_dump()
+            payload = plain_facts(result.model_dump())
             allowed = allowed_numbers(json.dumps(payload))
             rejection: LLMOutputError | None = None
             for _ in range(2):

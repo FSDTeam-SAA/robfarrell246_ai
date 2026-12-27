@@ -81,6 +81,8 @@ class ScoringWeights(BaseModel):
 class CostProfile(BaseModel):
     """Formula inputs for one concept's tenant-improvement cost range."""
 
+    # Plain-language name used in cost explanations.
+    label: str = "standard"
     low_per_sqft: float = Field(gt=0)
     high_per_sqft: float = Field(gt=0)
 
