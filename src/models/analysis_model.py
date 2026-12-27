@@ -60,6 +60,8 @@ class ConceptRecommendation(BaseModel):
     rationale: str | None = None
     # The owner asked for this concept or its category.
     preferred: bool = False
+    # Set when the space is a little outside the usual size of this concept.
+    size_note: str | None = None
     cost: CostEstimateResult | None = None
 
 

@@ -55,4 +55,4 @@ async def test_non_retryable_output_error_propagates_immediately() -> None:
 
 
 def test_prompt_version_exposed() -> None:
-    assert runner(FakeLLM()).prompt_version == "2026.12.1"
+    assert runner(FakeLLM()).prompt_version == "2026.12.2"

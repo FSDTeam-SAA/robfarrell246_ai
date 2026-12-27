@@ -3,6 +3,7 @@
 import json
 from typing import Any
 
+from src.analysis.narrative_facts import plain_facts
 from src.analysis.space_planner import SpacePlanner
 from src.core.exceptions import AppError
 from src.llm.structured_output import StructuredOutputRunner
@@ -59,7 +60,7 @@ class SpacePlanService(ModuleService):
                     operation="space_workflow",
                     output_model=SpaceNarrativeOutput,
                     task_template="analysis/space_workflow.v1.jinja",
-                    context={"input_json": json.dumps(result.model_dump())},
+                    context={"input_json": json.dumps(plain_facts(result.model_dump()))},
                     images=floor_plan_images,
                 )
                 result.workflow_notes = narrative.workflow_notes

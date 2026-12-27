@@ -134,6 +134,7 @@ async def test_every_concept_has_a_cost_a_strength_and_a_risk(runtime: RuntimeSe
         request_id="preferences-1",
         project={
             **PROJECT,
+            "sqft": 1700,
             "preferred_concept_ids": ["fast_casual_restaurant", "coffee_shop"],
             "owner_notes": "No late-night uses.",
         },
@@ -196,3 +197,26 @@ def test_the_fit_explanation_sees_the_competitors_of_its_own_concept(
     assert facts["competitors"]["nearest"][0] == {"name": "Shop 0", "miles": 0.5}
     market.competitor_concept_id = "nail_salon"
     assert "competitors" not in explanation_facts(score, market)
+
+
+def test_a_space_just_outside_the_usual_size_is_allowed_with_a_note(
+    runtime: RuntimeService,
+) -> None:
+    coffee = runtime.config_registry.resolve(None).config.concepts["coffee_shop"]
+
+    def coffee_in(sqft: float) -> bool:
+        return "coffee_shop" in {item.concept_id for item in select(runtime, limit=20, sqft=sqft)}
+
+    assert coffee_in(2656) and not coffee_in(2800)
+    slightly_large = Project.model_validate({**PROJECT, "sqft": 2656})
+    note = ConceptSelector.size_note(slightly_large, coffee)
+    assert note and "larger than usual" in note and "2,500" in note
+    assert note in ConceptSelector.requirement_gaps(slightly_large, coffee)
+    assert ConceptSelector.size_note(Project.model_validate(PROJECT), coffee) is None
+
+
+def test_zones_of_a_store_match_its_business(runtime: RuntimeService) -> None:
+    config = runtime.config_registry.resolve(None).config
+    for concept in config.concepts.values():
+        zones = {zone.id for zone in config.zone_templates[concept.zone_template_id].zones}
+        assert ("fitting_service" in zones) == (concept.id == "apparel_boutique")

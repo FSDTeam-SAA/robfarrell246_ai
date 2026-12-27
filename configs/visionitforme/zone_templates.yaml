@@ -72,6 +72,19 @@ templates:
     - {id: stockroom, label: Stockroom, ratio: 0.14}
     - {id: office, label: Office, ratio: 0.03}
     - {id: restrooms_circulation, label: Restrooms and circulation, ratio: 0.07}
+  convenience_store:
+    - {id: sales_floor, label: Sales floor, ratio: 0.58}
+    - {id: coolers, label: Coolers and cold drinks, ratio: 0.12}
+    - {id: checkout, label: Checkout and food service counter, ratio: 0.08}
+    - {id: stockroom, label: Stockroom, ratio: 0.12}
+    - {id: office, label: Office, ratio: 0.03}
+    - {id: restrooms_circulation, label: Restrooms and circulation, ratio: 0.07}
+  pet_store:
+    - {id: sales_floor, label: Sales floor, ratio: 0.55}
+    - {id: grooming, label: Grooming and wash area, ratio: 0.18}
+    - {id: stockroom, label: Stockroom, ratio: 0.14}
+    - {id: office, label: Office, ratio: 0.03}
+    - {id: restrooms_circulation, label: Restrooms and circulation, ratio: 0.10}
   pharmacy:
     - {id: sales_floor, label: Sales floor, ratio: 0.43}
     - {id: pharmacy, label: Pharmacy and dispensing, ratio: 0.25}
