@@ -6,10 +6,49 @@ from src.analysis.narrative_facts import plain_facts
 from src.core.exceptions import AppError, ValidationError
 from src.llm.structured_output import StructuredOutputRunner
 from src.models.analysis_model import MarketNarrativeOutput, MarketSnapshot
+from src.models.domain_config_model import ConceptDefinition
 from src.models.geo_model import GeoPoint, PlaceResult
 from src.services.module_service import ModuleService
+from src.services.runtime_service import RuntimeService
+from src.utils.geo_math import miles_between
 
 MILES_TO_METERS = 1609.344
+
+
+async def with_competitors_of(
+    runtime: RuntimeService, market: MarketSnapshot, concept: ConceptDefinition
+) -> MarketSnapshot:
+    """Return the same market with the businesses that compete with `concept`."""
+    if market.competitor_concept_id in (None, concept.id):
+        return market
+    radii = runtime.settings.competitor_radii_miles
+    limit = runtime.settings.places_max_results
+    # Nearest first, so one search of the widest ring also counts the smaller ones.
+    competitors = await runtime.poi.search_nearby(
+        market.location,
+        concept.google_place_types,
+        max(radii) * MILES_TO_METERS,
+        limit,
+        concept.excluded_place_types,
+    )
+    origin = market.location
+    miles = [
+        miles_between(origin.lat, origin.lng, place.location.lat, place.location.lng)
+        for place in competitors
+    ]
+    return market.model_copy(
+        update={
+            "competitor_concept_id": concept.id,
+            "competitors": competitors,
+            "competitor_counts_by_radius": {
+                f"{radius:g}_miles": sum(distance <= radius for distance in miles)
+                for radius in radii
+            },
+            "competitor_count_limit": limit,
+            "routes": [],
+            "summary": None,
+        }
+    )
 
 
 class MarketService(ModuleService):

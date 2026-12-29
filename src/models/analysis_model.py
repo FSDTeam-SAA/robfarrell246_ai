@@ -114,6 +114,12 @@ class ReportNarrative(BaseModel):
     risks: str
 
 
+class OwnerNotesReply(BaseModel):
+    """Answer to the owner's notes, kept apart from every text that can be shared."""
+
+    reply: str
+
+
 class VisualizationResult(BaseModel):
     """Async visualization output, including the required concept label."""
 

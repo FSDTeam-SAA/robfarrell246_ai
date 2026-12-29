@@ -41,7 +41,7 @@ class ReportService(ModuleService):
                     ).run(
                         operation="report_narrative",
                         output_model=ReportNarrative,
-                        task_template="analysis/report_narrative.v3.jinja",
+                        task_template="analysis/report_narrative.v4.jinja",
                         context={"input_json": payload},
                         max_attempts=1,
                     )

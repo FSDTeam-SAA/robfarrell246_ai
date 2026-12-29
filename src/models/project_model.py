@@ -66,6 +66,7 @@ class Project(BaseModel):
     priority_concept_ids: list[str] = []
     preferred_concept_ids: list[str] = []
     # Free text about the tenant the owner wants; used in wording only, never in scores.
+    # Private: only the reply to the owner may use them, never a text that can be shared.
     owner_notes: str | None = None
 
     @model_validator(mode="after")

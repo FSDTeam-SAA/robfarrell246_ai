@@ -1,13 +1,20 @@
 """Async full-analysis pipeline assembled from module services and common envelopes."""
 
+import json
 from typing import Any
 
 from pydantic_core import to_jsonable_python
 
 from src.analysis.concept_selector import ConceptSelector
-from src.core.exceptions import ValidationError
+from src.analysis.narrative_facts import plain_facts
+from src.analysis.number_validator import allowed_numbers, validate_narrative_numbers
+from src.core.exceptions import AppError, ValidationError
+from src.core.logger import get_logger
 from src.core.usage_collector import record_usage
+from src.llm.structured_output import StructuredOutputRunner
+from src.models.analysis_model import OwnerNotesReply
 from src.models.envelope_model import ModuleOutcome
+from src.models.project_model import Project
 from src.services.concept_service import ConceptService
 from src.services.cost_service import CostService
 from src.services.execution_service import ModuleContext
@@ -16,6 +23,8 @@ from src.services.market_service import MarketService
 from src.services.module_service import ModuleService
 from src.services.report_service import ReportService
 from src.services.space_plan_service import SpacePlanService
+
+logger = get_logger(__name__)
 
 
 class PipelineService(ModuleService):
@@ -165,15 +174,50 @@ class PipelineService(ModuleService):
                 **common, concept_id=chosen_id, images=[]
             )
             collect("space_plan", space_outcome)
-            report_inputs = dict(results)
-            if resolved_project.owner_notes:
-                report_inputs["owner_notes"] = resolved_project.owner_notes
             report_outcome = await ReportService(self._runtime).run(
-                **common, report_inputs=report_inputs
+                **common, report_inputs=dict(results)
             )
             collect("report", report_outcome)
+            if resolved_project.owner_notes:
+                # Kept out of the report, which the owner can share with others.
+                results["owner_notes_reply"] = await self._reply_to_notes(resolved_project, results)
             return results
 
         return await self._run(
             request_id=request_id, module="analysis_run", overrides=overrides, work=work
         )
+
+    async def _reply_to_notes(self, project: Project, results: dict[str, Any]) -> str | None:
+        """Tell the owner how the result answers their notes; None when no valid reply came."""
+        facts = {
+            "space": project.model_dump(
+                include={"sqft", "ceiling_ft", "condition", "infrastructure", "parking_spaces"}
+            ),
+            "recommended_concepts": [
+                {
+                    "name": item["name"],
+                    "score": item["score"],
+                    "rationale": item["rationale"],
+                    "size_note": item["size_note"],
+                }
+                for item in results.get("concepts") or []
+            ],
+            "preferences": results.get("preferences"),
+            "space_plan": results.get("space_plan"),
+        }
+        payload = json.dumps(
+            {"owner_notes": project.owner_notes, **plain_facts(facts)}, default=str
+        )
+        try:
+            answer = await StructuredOutputRunner(self._runtime.llm, self._runtime.prompts).run(
+                operation="owner_notes_reply",
+                output_model=OwnerNotesReply,
+                task_template="analysis/owner_notes_reply.v1.jinja",
+                context={"input_json": payload},
+            )
+            validate_narrative_numbers(answer.model_dump(), allowed_numbers(payload))
+        except AppError as exc:
+            # An extra: the analysis itself is complete without it.
+            logger.warning("owner notes reply skipped: %s", exc.message)
+            return None
+        return answer.reply
