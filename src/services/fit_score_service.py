@@ -7,6 +7,7 @@ from src.analysis.narrative_facts import plain_facts
 from src.core.exceptions import AppError
 from src.llm.structured_output import StructuredOutputRunner
 from src.models.analysis_model import FitNarrativeOutput, FitScoreResult, MarketSnapshot
+from src.services.market_service import with_competitors_of
 from src.services.module_service import ModuleService
 from src.utils.geo_math import miles_between
 
@@ -16,7 +17,14 @@ NEAREST_COMPETITORS = 8
 def explanation_facts(score: FitScoreResult, market: MarketSnapshot | None) -> dict[str, object]:
     """Return the score plus, when known, the competitors behind its competition part."""
     facts: dict[str, object] = {"score": score.model_dump()}
+    not_known = []
+    if market is None or market.demographics is None:
+        not_known.append("demographic_match")
     if market is None or market.competitor_concept_id not in (None, score.concept_id):
+        not_known.append("competition")
+    if not_known:
+        facts["not_known"] = not_known
+    if market is None or "competition" in not_known:
         return facts
     origin = market.location
     nearest = sorted(
@@ -59,6 +67,11 @@ class FitScoreService(ModuleService):
             resolved_project = await self._project(project, project_ref_id)
             concept = self._concept(ctx, resolved_project, concept_id)
             market = MarketSnapshot.model_validate(market_snapshot) if market_snapshot else None
+            if market is not None:
+                try:
+                    market = await with_competitors_of(self._runtime, market, concept)
+                except AppError as exc:
+                    ctx.add_error(exc, "places")
             result = FitScorer().score(
                 project=resolved_project,
                 concept=concept,
@@ -71,7 +84,7 @@ class FitScoreService(ModuleService):
                 ).run(
                     operation="fit_explanation",
                     output_model=FitNarrativeOutput,
-                    task_template="analysis/fit_explanation.v2.jinja",
+                    task_template="analysis/fit_explanation.v3.jinja",
                     context={
                         "input_json": json.dumps(plain_facts(explanation_facts(result, market)))
                     },

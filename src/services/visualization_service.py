@@ -178,7 +178,8 @@ class VisualizationService(ModuleService):
                     {
                         "concept_id": concept.id,
                         "concept_name": concept.name,
-                        "project": project.model_dump(),
+                        # The description is shown in shared reports, so the private notes stay out.
+                        "project": project.model_dump(exclude={"owner_notes"}),
                         "preserve_existing_structure": True,
                     },
                     default=str,

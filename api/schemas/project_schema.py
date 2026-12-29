@@ -64,7 +64,9 @@ class ProjectSchema(BaseModel):
         description="Concepts of the owner's preferred categories; ranked before all others",
     )
     owner_notes: str | None = Field(
-        default=None, max_length=2000, description="Owner's wishes; used in wording, not in scores"
+        default=None,
+        max_length=2000,
+        description="Owner's wishes; answered in owner_notes_reply only",
     )
 
     @model_validator(mode="after")

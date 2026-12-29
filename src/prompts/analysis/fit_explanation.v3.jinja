@@ -1,0 +1,10 @@
+Explain the supplied deterministic fit score. Return strengths, weaknesses, risks, and reasons only; never alter or recompute score values.
+
+"competitors", when present, are the businesses behind the competition subscore: how many are within each distance, and the nearest ones by name. Use them when you write about competition. The search returns at most count_limit businesses, so when a count equals that limit, write "at least" before it.
+
+"not_known", when present, lists subscores without data behind them. Their value is a placeholder: do not call it neutral, good or bad, and do not write about that subject.
+
+Write only about facts that are supplied. Do not add a point just to say that data is missing.
+
+INPUT DATA:
+{{ input_json }}

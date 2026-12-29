@@ -10,10 +10,11 @@ from src.analysis.fit_scorer import FitScorer
 from src.models.analysis_model import MarketSnapshot
 from src.models.geo_model import GeoPoint, PlaceResult
 from src.models.project_model import Project
-from src.services.fit_score_service import explanation_facts
+from src.services.fit_score_service import FitScoreService, explanation_facts
 from src.services.pipeline_service import PipelineService
 from src.services.runtime_service import RuntimeService
 from src.utils.geo_math import miles_between
+from tests.fakes import FakePOI
 from tests.unit.test_pipeline_service import NARRATIVES, PROJECT
 
 ORIGIN = GeoPoint(lat=30.0, lng=-97.0)
@@ -113,10 +114,14 @@ def test_miles_between_two_cities() -> None:
 
 async def test_every_concept_has_a_cost_a_strength_and_a_risk(runtime: RuntimeService) -> None:
     def answer(request: Any) -> dict[str, Any]:
+        if request.operation == "owner_notes_reply":
+            assert "No late-night uses." in request.user_prompt
+            return {"reply": "None of the three concepts is a late-night use."}
+        # Every other text can end up in a shared report.
+        assert "late-night" not in request.user_prompt
         if request.operation != "concept_rationale":
             return NARRATIVES[request.operation]
         facts = json.loads(request.user_prompt.split("INPUT DATA:")[1])
-        assert facts["owner_notes"] == "No late-night uses."
         return {
             "rationales": [
                 {
@@ -143,6 +148,7 @@ async def test_every_concept_has_a_cost_a_strength_and_a_risk(runtime: RuntimeSe
         overrides=None,
     )
     assert outcome.errors == []
+    assert "late-night" in outcome.results["owner_notes_reply"]
     concepts = outcome.results["concepts"]
     assert concepts[0]["concept_id"] == "coffee_shop"
     assert len(concepts) == 3
@@ -196,7 +202,35 @@ def test_the_fit_explanation_sees_the_competitors_of_its_own_concept(
     assert len(facts["competitors"]["nearest"]) == 8
     assert facts["competitors"]["nearest"][0] == {"name": "Shop 0", "miles": 0.5}
     market.competitor_concept_id = "nail_salon"
-    assert "competitors" not in explanation_facts(score, market)
+    facts = explanation_facts(score, market)
+    assert "competitors" not in facts
+    assert facts["not_known"] == ["demographic_match", "competition"]
+
+
+async def test_a_single_concept_is_scored_against_its_own_competitors(
+    runtime: RuntimeService,
+) -> None:
+    runtime.llm.responses = lambda request: NARRATIVES[request.operation]  # type: ignore[attr-defined]
+    near, far = rivals(6, 0.3).competitors, rivals(9, 2).competitors
+    runtime.poi = FakePOI([*near, *far])
+    market = rivals(1, 0.2)
+    market.competitor_concept_id = "coffee_shop"
+    outcome = await FitScoreService(runtime).run(
+        request_id="single-1",
+        project=PROJECT,
+        project_ref_id=None,
+        concept_id="pizza_restaurant",
+        market_snapshot=market.model_dump(),
+        overrides=None,
+    )
+    assert outcome.errors == []
+    assert outcome.results.subscores["competition"] not in (50, competition(runtime, market))
+    pizza = runtime.config_registry.resolve(None).config.concepts["pizza_restaurant"]
+    assert [call[0] for call in runtime.poi.calls] == [pizza.google_place_types]
+    prompt = runtime.llm.requests[-1].user_prompt  # type: ignore[attr-defined]
+    facts = json.loads(prompt.split("INPUT DATA:")[1])
+    counts = facts["competitors"]["counts_by_radius"]
+    assert counts == {"0.5 miles": 6, "1 miles": 6, "3 miles": 15}
 
 
 def test_a_space_just_outside_the_usual_size_is_allowed_with_a_note(

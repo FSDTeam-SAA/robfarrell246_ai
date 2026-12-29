@@ -80,7 +80,8 @@ The payload rejects unknown fields, so deploy the AI service before a backend th
 
 - **Ranking:** concepts in `priority_concept_ids` (named by the owner) come first, then `preferred_concept_ids` (preferred categories), then all others, each group by score. `excluded_concept_ids` always wins. A preferred concept that cannot go in the space is not forced in: `analysis_run` returns `results.preferences {requested[], not_fitting[{concept_id, name, reason}]}` when anything was requested.
 - **Hard filters:** size, ceiling height, electrical amps and drive-thru. A missing grease trap, hood or heavy plumbing only lowers `physical_fit`.
-- **`owner_notes`** (up to 2000 characters) affects wording only, never scores.
+- **`owner_notes`** (up to 2000 characters) never affects scores and reaches no text that can be shared. `analysis_run` answers it in `results.owner_notes_reply` (text or null), which only the owner may see: remove it from shared reports.
+- **`/v1/fit-score`:** send the `market_snapshot` of the property's last analysis. The service then looks up the competitors of the requested concept itself; without a snapshot, demographics and competition count as a neutral 50.
 - **Concepts** carry `preferred`, their own `cost` range, and one strength and one risk in `fit`.
 - **Competition** (`formula_version` `fit-score.v2`): `100 / (1 + weighted / competition_saturation)`, where a competitor within 0.5 mi counts 1.0, within 1 mi 0.6 and within 3 mi 0.25. `market.competitor_count_limit` is the most results one search returns; a count equal to it means "at least".
 

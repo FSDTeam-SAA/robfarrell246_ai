@@ -11,7 +11,7 @@ from src.llm.structured_output import StructuredOutputRunner
 from src.models.analysis_model import ConceptNarrativeOutput, ConceptRecommendation, MarketSnapshot
 from src.models.project_model import Project
 from src.services.execution_service import ModuleContext
-from src.services.market_service import MILES_TO_METERS
+from src.services.market_service import with_competitors_of
 from src.services.module_service import ModuleService
 
 
@@ -65,8 +65,6 @@ class ConceptService(ModuleService):
                 for item in selected
             ]
             facts: dict[str, object] = {"candidates": candidates}
-            if resolved_project.owner_notes:
-                facts["owner_notes"] = resolved_project.owner_notes
             allowed_ids = {candidate.concept_id for candidate in selected}
             try:
                 narrative = await StructuredOutputRunner(
@@ -74,7 +72,7 @@ class ConceptService(ModuleService):
                 ).run(
                     operation="concept_rationale",
                     output_model=ConceptNarrativeOutput,
-                    task_template="analysis/concept_rationale.v2.jinja",
+                    task_template="analysis/concept_rationale.v3.jinja",
                     context={"input_json": json.dumps(plain_facts(facts, keep_ids=True))},
                 )
                 written = {item.concept_id: item for item in narrative.rationales}
@@ -101,7 +99,6 @@ class ConceptService(ModuleService):
         self, ctx: ModuleContext, project: Project, market: MarketSnapshot
     ) -> list[ConceptRecommendation]:
         """Shortlist on comparable facts, then score each concept against its own competitors."""
-        settings = self._runtime.settings
         shortlist = ConceptSelector().select(
             project=project,
             config=ctx.config,
@@ -110,22 +107,11 @@ class ConceptService(ModuleService):
         )
         for candidate in shortlist:
             concept = ctx.config.config.concepts[candidate.concept_id]
-            snapshot = market
-            if market.competitor_concept_id != concept.id:
-                try:
-                    competitors = await self._runtime.poi.search_nearby(
-                        market.location,
-                        concept.google_place_types,
-                        max(settings.competitor_radii_miles) * MILES_TO_METERS,
-                        settings.places_max_results,
-                        concept.excluded_place_types,
-                    )
-                except AppError as exc:
-                    ctx.add_error(exc, "places")
-                    continue
-                snapshot = market.model_copy(
-                    update={"competitors": competitors, "competitor_concept_id": concept.id}
-                )
+            try:
+                snapshot = await with_competitors_of(self._runtime, market, concept)
+            except AppError as exc:
+                ctx.add_error(exc, "places")
+                continue
             candidate.fit = FitScorer().score(
                 project=project,
                 concept=concept,
