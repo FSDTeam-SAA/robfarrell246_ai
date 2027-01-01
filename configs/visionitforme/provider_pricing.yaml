@@ -17,7 +17,7 @@ units:
   google_routes:
     route_matrix_element: 0.005
   vertex_image:
-    image: 0.039
+    image: 0.0504  # gemini-nano-banana-3 at 2K
   vertex_embedding:
     embed: 0.0001
   census:

@@ -178,7 +178,9 @@ class SpaceNarrativeOutput(BaseModel):
 
 
 class VisualizationNarrativeOutput(BaseModel):
-    """Schema-bound architecture description used as an image-edit prompt input."""
+    """Schema-bound plan for one photo, used as the image-edit prompt input."""
 
-    architecture_description: str
+    view: Literal["interior", "exterior"]
+    fixed_elements: list[str]
     edit_prompt: str
+    architecture_description: str

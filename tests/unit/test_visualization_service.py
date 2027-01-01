@@ -32,8 +32,10 @@ def renderer(runtime: RuntimeService) -> RuntimeService:
 
     runtime.presigned = SimpleNamespace(download_image=download_image)  # type: ignore[assignment]
     runtime.llm.responses = lambda _: {  # type: ignore[attr-defined]
-        "architecture_description": "A bright cafe.",
+        "view": "interior",
+        "fixed_elements": ["two round columns, center left"],
         "edit_prompt": "Add a counter.",
+        "architecture_description": "A bright cafe.",
     }
     return runtime
 
@@ -55,6 +57,31 @@ async def test_one_photo_gets_the_configured_versions(renderer: RuntimeService) 
     assert outcome.status == "completed"
     assert len(outcome.results.images_base64) == 2
     assert outcome.results.image_sources == [0, 0]
+
+
+async def test_the_edit_keeps_the_building_and_names_the_concept(renderer: RuntimeService) -> None:
+    await render(renderer, [photo("a")])
+    prompt = renderer.image.requests[0].prompt  # type: ignore[attr-defined]
+    assert "Coffee Shop" in prompt and "Add a counter." in prompt
+    assert "- two round columns, center left" in prompt
+    assert "No readable text" in prompt
+
+
+async def test_the_plan_gets_the_space_but_no_private_or_deal_facts(
+    renderer: RuntimeService,
+) -> None:
+    await VisualizationService(renderer).run(
+        request_id="render-2",
+        project={**PROJECT, "owner_notes": "private wish", "asking_rent_psf": 44},
+        project_ref_id=None,
+        concept_id="coffee_shop",
+        images=[photo("a")],
+        output_upload_urls=[],
+        overrides=None,
+    )
+    plan = renderer.llm.requests[0].user_prompt  # type: ignore[attr-defined]
+    assert "1800" in plan and "Counter and bar" in plan
+    assert "private wish" not in plan and "asking_rent" not in plan
 
 
 async def test_every_photo_is_rendered_and_floor_plans_are_skipped(

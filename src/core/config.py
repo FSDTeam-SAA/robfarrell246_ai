@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     # directly instead of Vertex AI; the same model IDs apply.
     gemini_api_key: SecretStr = SecretStr("")
     vertex_image_model: str = ""
+    # Empty keeps the model's default (1K). gemini-2.5-flash-image does not accept a size.
+    vertex_image_size: Literal["", "1K", "2K", "4K"] = ""
     vertex_embedding_model: str = ""
     vertex_timeout_seconds: float = Field(default=120.0, gt=0)
 
