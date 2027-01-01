@@ -1,0 +1,18 @@
+Edit the provided photo so that the same {{ view }} space is shown finished and open for business as a {{ concept_name }}. This is an edit of this photo, not a new image.
+
+Design to add:
+{{ edit_prompt }}
+
+Keep exactly as in the photo:
+- The camera position, angle, lens perspective, horizon line and framing. Do not crop, zoom, rotate or mirror.
+- The size and shape of the space, and the position of every wall, column, beam, window, door and ceiling height.
+{% for element in fixed_elements %}
+- {{ element }}
+{% endfor %}
+- What is visible through the windows, and the direction of the daylight.
+
+Surfaces may get new finishes, but the structure underneath must not move. Do not add windows, doors, rooms or floors that are not in the photo.
+
+The result must look like one real photograph taken by a professional interior and architecture photographer: true-to-scale furniture, straight vertical lines, natural contact shadows and reflections, balanced exposure, sharp from front to back.
+
+Produce a single full-frame photo. No collage, split screen, before-and-after layout, border, caption or watermark. No readable text, letters, logos or brand names; signs and menu boards stay blank. No people. No floating, merged, duplicated or deformed objects.

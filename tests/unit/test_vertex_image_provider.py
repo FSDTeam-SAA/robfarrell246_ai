@@ -40,7 +40,7 @@ class FakeModels:
         return result
 
 
-def make_provider(results: list[Any]) -> tuple[VertexImageProvider, FakeModels]:
+def make_provider(results: list[Any], **options: Any) -> tuple[VertexImageProvider, FakeModels]:
     models = FakeModels(results)
     provider = VertexImageProvider(
         api_key="test-google-key",
@@ -48,6 +48,7 @@ def make_provider(results: list[Any]) -> tuple[VertexImageProvider, FakeModels]:
         timeout_seconds=5,
         pricing=PRICING,
         client=SimpleNamespace(aio=SimpleNamespace(models=models)),
+        **options,
     )
     return provider, models
 
@@ -74,7 +75,16 @@ async def test_renders_each_variation_and_records_usage() -> None:
     assert models.calls[0]["model"] == "test-image-model"
     assert models.calls[0]["config"].response_modalities == ["IMAGE"]
     assert len(usage) == 2 and all(u.image_count == 1 for u in usage)
-    assert usage[0].est_cost_usd == pytest.approx(0.039)
+    assert usage[0].est_cost_usd == pytest.approx(0.0504)
+
+
+async def test_a_picture_size_is_sent_only_when_it_is_set() -> None:
+    provider, models = make_provider([image_response()])
+    await provider.edit_image(edit_request(1))
+    assert models.calls[0]["config"].image_config is None
+    provider, models = make_provider([image_response()], image_size="2K")
+    await provider.edit_image(edit_request(1))
+    assert models.calls[0]["config"].image_config.image_size == "2K"
 
 
 async def test_retries_server_errors_up_to_three_attempts() -> None:

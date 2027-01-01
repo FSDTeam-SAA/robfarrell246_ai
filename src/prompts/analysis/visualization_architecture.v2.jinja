@@ -1,0 +1,19 @@
+Plan how the attached photo of a real commercial space would look once the tenant concept in the INPUT DATA has moved in. An image model will edit this photo from your plan, so the plan must fit this exact photo.
+
+Look at the photo first. Work out whether it shows the inside or the outside, where the camera stands, and which parts belong to the building.
+
+Return:
+- view: "interior" or "exterior".
+- fixed_elements: 4 to 10 short phrases naming the building parts that are visible and must stay where they are, each with its position in the frame. Examples: "two round concrete columns, center left", "storefront glazing along the right wall", "exposed ductwork across the ceiling". Name only what you can see.
+- edit_prompt: 90 to 170 words in plain sentences that tell the image model what to add and change.
+  - Interior: place the main working area of the concept (for example the service counter), then the customer area, then lighting, wall and floor finishes. Say where each goes using places that exist in the photo ("along the back wall", "in front of the left windows"). Pick equipment and furniture that this kind of business really uses, at a realistic size and number for the visible floor area. Keep a clear walkway from the entrance and never block doors, windows or columns.
+  - Exterior: change only the tenant's own storefront: entrance, glazing treatment, awning, lighting, planting or outdoor seating where there is room for it. Leave neighbouring units, parking and the street as they are.
+  - Choose one coherent design style with 2 or 3 main materials and colors. Renderings of several concepts for this space are compared side by side, so the palette must be typical of this kind of business and its customers, not a general-purpose look such as oak with a dark green wall.
+  - Loose debris, tools and trash in the photo may be cleared away.
+  - Do not ask for readable text, logos, brand names, menus with words, or people.
+- architecture_description: 2 or 3 sentences for a property owner that describe the finished design. Do not mention the photo, the prompt or the image model.
+
+Use the zones only as a guide to what the business needs; show only those that fit in this view. Do not invent measurements or brands.
+
+INPUT DATA:
+{{ input_json }}

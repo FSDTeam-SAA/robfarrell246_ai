@@ -117,12 +117,14 @@ class VisualizationService(ModuleService):
             # One photo gets the configured number of versions; several photos get one each.
             variations = self._runtime.settings.ai_render_variations if len(photos) == 1 else 1
             limit = asyncio.Semaphore(MAX_PARALLEL_PHOTOS)
+            templates = ctx.config.config.zone_templates
+            zones = [zone.label for zone in templates[concept.zone_template_id].zones]
 
             async def render(index: int, image: dict[str, Any]) -> RenderedPhoto | AppError:
                 async with limit:
                     try:
                         return await self._render_photo(
-                            index, image["url"], concept, resolved_project, variations
+                            index, image["url"], concept, zones, resolved_project, variations
                         )
                     except AppError as exc:
                         return exc
@@ -164,23 +166,25 @@ class VisualizationService(ModuleService):
         index: int,
         url: str,
         concept: ConceptDefinition,
+        zones: list[str],
         project: Project,
         variations: int,
     ) -> RenderedPhoto:
-        """Describe the concept for one photo, then edit that photo."""
+        """Plan the concept for one photo, then edit that photo."""
         source = await self._runtime.presigned.download_image(url)
         description = await StructuredOutputRunner(self._runtime.llm, self._runtime.prompts).run(
             operation="visualization_architecture",
             output_model=VisualizationNarrativeOutput,
-            task_template="analysis/visualization_architecture.v1.jinja",
+            task_template="analysis/visualization_architecture.v2.jinja",
             context={
                 "input_json": json.dumps(
                     {
                         "concept_id": concept.id,
                         "concept_name": concept.name,
-                        # The description is shown in shared reports, so the private notes stay out.
-                        "project": project.model_dump(exclude={"owner_notes"}),
-                        "preserve_existing_structure": True,
+                        "zones": zones,
+                        # Only what can be seen. The description is shown in shared reports, so
+                        # the private notes and deal terms stay out.
+                        "space": project.model_dump(include={"sqft", "ceiling_ft", "condition"}),
                     },
                     default=str,
                 )
@@ -191,7 +195,13 @@ class VisualizationService(ModuleService):
             ImageEditRequest(
                 operation="visualization_edit",
                 source=source,
-                prompt=description.edit_prompt,
+                prompt=self._runtime.prompts.render(
+                    "analysis/visualization_edit.v1.jinja",
+                    concept_name=concept.name,
+                    view=description.view,
+                    fixed_elements=description.fixed_elements,
+                    edit_prompt=description.edit_prompt,
+                ),
                 variations=variations,
             )
         )

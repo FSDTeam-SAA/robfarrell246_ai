@@ -29,4 +29,5 @@ def build_image_provider(settings: Settings, pricing: PricingTable) -> ImageProv
         timeout_seconds=settings.vertex_timeout_seconds,
         pricing=pricing,
         use_vertex=use_vertex,
+        image_size=settings.vertex_image_size,
     )

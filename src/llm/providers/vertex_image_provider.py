@@ -84,6 +84,7 @@ class VertexImageProvider(ImageProvider):
         pricing: PricingTable,
         client: Any | None = None,
         use_vertex: bool = True,
+        image_size: str = "",
     ) -> None:
         self._api_key = api_key
         self._model = model
@@ -91,6 +92,7 @@ class VertexImageProvider(ImageProvider):
         self._pricing = pricing
         self._client = client
         self._use_vertex = use_vertex
+        self._image_size = image_size
 
     @property
     def is_configured(self) -> bool:
@@ -123,7 +125,13 @@ class VertexImageProvider(ImageProvider):
             types.Part.from_bytes(data=request.source.data, mime_type=request.source.mime_type),
             request.prompt,
         ]
-        config = types.GenerateContentConfig(response_modalities=["IMAGE"])
+        # Without an aspect ratio the picture keeps the shape of the source photo.
+        config = types.GenerateContentConfig(
+            response_modalities=["IMAGE"],
+            image_config=types.ImageConfig(image_size=self._image_size)
+            if self._image_size
+            else None,
+        )
         try:
             response = await asyncio.wait_for(
                 self._get_client().aio.models.generate_content(
