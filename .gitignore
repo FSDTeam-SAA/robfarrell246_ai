@@ -19,5 +19,6 @@ data/vector_db/*
 node_modules
 
 # env files (secrets) - restored after malware removed the rule
+.env
+.env.*
 !.env.example
-config.bat
