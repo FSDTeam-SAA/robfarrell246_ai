@@ -181,6 +181,10 @@ class VisualizationNarrativeOutput(BaseModel):
     """Schema-bound plan for one photo, used as the image-edit prompt input."""
 
     view: Literal["interior", "exterior"]
+    # Every visible door and window, so the edit can state how many there are.
+    doors: list[str]
+    windows: list[str]
     fixed_elements: list[str]
-    edit_prompt: str
+    # The model sometimes leaves this empty; that plan must be asked for again, not rendered.
+    edit_prompt: str = Field(min_length=10)
     architecture_description: str

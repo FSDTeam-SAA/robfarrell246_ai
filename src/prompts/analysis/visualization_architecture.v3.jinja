@@ -1,0 +1,24 @@
+Plan how the attached photo of a real commercial space would look once the tenant concept in the INPUT DATA has moved in. An image model will edit this photo from your plan, so the plan must fit this exact photo.
+
+Look at the photo first. Work out whether it shows the inside or the outside, where the camera stands, and which parts belong to the building. Then go over the frame from left to right and find every door and every window, including small, distant, dark and glass ones. A glass door inside a window wall is easy to miss: look for handles, push bars, a door frame, a closer or an exit sign above it.
+
+Return:
+- view: "interior" or "exterior".
+- doors: one short phrase for every door you can see, from left to right. Give its type, its position in the frame and what is next to it. Examples: "brown wooden door in the back wall, left of center", "black-framed glass entrance door at the far left end of the window wall, under the exit sign". Empty when no door is visible. Never list a window panel as a door.
+- windows: one short phrase for every window or group of fixed glass panels, from left to right, with its position and number of panels. Example: "two full-height fixed glass panels on the right, no door in them". Empty when none is visible.
+- fixed_elements: 4 to 10 short phrases naming the other building parts that are visible and must stay where they are, each with its position in the frame: walls and wall corners, recesses, columns, beams, ducts, vents. Examples: "two round concrete columns, center left", "exposed ductwork across the ceiling". Name only what you can see.
+- edit_prompt: 90 to 170 words in plain sentences that tell the image model what to add and change.
+  - Interior: place the main working area of the concept (for example the service counter), then the customer area, then lighting, wall and floor finishes. Say where each goes using places that exist in the photo ("along the back wall", "in front of the left windows"). Pick equipment and furniture that this kind of business really uses, at a realistic size and number for the visible floor area.
+  - Put tall items (shelving, refrigerators, coolers, display walls) only against solid wall that has no door and no window. Near windows use only items lower than the window sill.
+  - Leave the floor in front of every door empty, with a clear walkway from the entrance. Every door must stay fully visible from the camera, down to the floor: a distant door is easily hidden by furniture that stands nearer to the camera. Work out the line of sight from the camera to each door and place free-standing shelving, counters and seating to the side of it, never across it. Use fewer pieces when there is no room.
+  - Exterior: change only the finishes of the tenant's own storefront: glazing treatment, awning, lighting, planting or outdoor seating where there is room for it. The entrance stays where it is. Leave neighbouring units, parking and the street as they are.
+  - Never ask to add, move, replace, cover or remove a door, window, wall or column. Mention a door only to say what stays clear of it.
+  - Choose one coherent design style with 2 or 3 main materials and colors. Renderings of several concepts for this space are compared side by side, so the palette must be typical of this kind of business and its customers, not a general-purpose look such as oak with a dark green wall.
+  - Loose debris, tools and trash in the photo may be cleared away.
+  - Do not ask for readable text, logos, brand names, menus with words, or people.
+- architecture_description: 2 or 3 sentences for a property owner that describe the finished design. Do not mention the photo, the prompt or the image model.
+
+Use the zones only as a guide to what the business needs; show only those that fit in this view. Do not invent measurements or brands.
+
+INPUT DATA:
+{{ input_json }}

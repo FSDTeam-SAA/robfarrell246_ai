@@ -33,6 +33,8 @@ def renderer(runtime: RuntimeService) -> RuntimeService:
     runtime.presigned = SimpleNamespace(download_image=download_image)  # type: ignore[assignment]
     runtime.llm.responses = lambda _: {  # type: ignore[attr-defined]
         "view": "interior",
+        "doors": ["glass entrance door, far left", "wooden door, back wall"],
+        "windows": ["two fixed panels, right"],
         "fixed_elements": ["two round columns, center left"],
         "edit_prompt": "Add a counter.",
         "architecture_description": "A bright cafe.",
@@ -64,7 +66,18 @@ async def test_the_edit_keeps_the_building_and_names_the_concept(renderer: Runti
     prompt = renderer.image.requests[0].prompt  # type: ignore[attr-defined]
     assert "Coffee Shop" in prompt and "Add a counter." in prompt
     assert "- two round columns, center left" in prompt
+    assert "Exactly 2 building doors" in prompt
+    assert "1. glass entrance door, far left" in prompt and "2. wooden door, back wall" in prompt
+    assert "Window: two fixed panels, right." in prompt
     assert "No readable text" in prompt
+
+
+async def test_a_plan_without_a_design_is_asked_for_again(renderer: RuntimeService) -> None:
+    good = renderer.llm.responses(None)  # type: ignore[attr-defined]
+    renderer.llm.responses = [{**good, "edit_prompt": ""}, good]  # type: ignore[attr-defined]
+    assert (await render(renderer, [photo("a")])).status == "completed"
+    assert len(renderer.llm.requests) == 2  # type: ignore[attr-defined]
+    assert "Add a counter." in renderer.image.requests[0].prompt  # type: ignore[attr-defined]
 
 
 async def test_the_plan_gets_the_space_but_no_private_or_deal_facts(

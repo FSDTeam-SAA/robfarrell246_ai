@@ -175,7 +175,7 @@ class VisualizationService(ModuleService):
         description = await StructuredOutputRunner(self._runtime.llm, self._runtime.prompts).run(
             operation="visualization_architecture",
             output_model=VisualizationNarrativeOutput,
-            task_template="analysis/visualization_architecture.v2.jinja",
+            task_template="analysis/visualization_architecture.v3.jinja",
             context={
                 "input_json": json.dumps(
                     {
@@ -196,9 +196,11 @@ class VisualizationService(ModuleService):
                 operation="visualization_edit",
                 source=source,
                 prompt=self._runtime.prompts.render(
-                    "analysis/visualization_edit.v1.jinja",
+                    "analysis/visualization_edit.v2.jinja",
                     concept_name=concept.name,
                     view=description.view,
+                    doors=description.doors,
+                    windows=description.windows,
                     fixed_elements=description.fixed_elements,
                     edit_prompt=description.edit_prompt,
                 ),

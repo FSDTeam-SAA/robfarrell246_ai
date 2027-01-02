@@ -1,0 +1,32 @@
+Edit the provided photo so that the same {{ view }} space is shown finished and open for business as a {{ concept_name }}. This is an edit of this photo, not a new image: the building and the camera stay exactly as they are, and only finishes, furniture, equipment and lighting are added.
+
+The building, which must not change:
+- The camera position, angle, lens perspective, horizon line and framing. Do not crop, zoom, rotate or mirror. Every wall corner, column and window frame stays at the same place in the picture.
+{% if doors %}
+- Exactly {{ doors | length }} building door{{ "" if doors | length == 1 else "s" }}, each at the same place, with the same size and type, fully visible and with empty floor in front:
+{% for door in doors %}
+  {{ loop.index }}. {{ door }}
+{% endfor %}
+{% else %}
+- No building door is visible in the photo, so none may appear.
+{% endif %}
+{% for window in windows %}
+- Window: {{ window }}. It stays glass of the same size and division, and never becomes a door.
+{% endfor %}
+{% for element in fixed_elements %}
+- {{ element }}
+{% endfor %}
+- The size and shape of the space, the ceiling height, what is visible through the windows, and the direction of the daylight.
+
+Surfaces may get new finishes, but the structure underneath must not move. Do not add, remove, move, widen, cover or block any door, window, wall, column, room or floor. An exit sign stays above the door it belongs to.
+
+Design to add:
+{{ edit_prompt }}
+
+If any part of the design does not fit without changing the building, or would stand between the camera and a door, leave that part out or move it aside.
+
+The result must look like one real photograph taken by a professional interior and architecture photographer: true-to-scale furniture, straight vertical lines, natural contact shadows and reflections, balanced exposure, sharp from front to back.
+
+Produce a single full-frame photo. No collage, split screen, before-and-after layout, border, caption or watermark. No readable text, letters, logos or brand names; signs and menu boards stay blank. No people. No floating, merged, duplicated or deformed objects.
+
+Before finishing, compare the result with the photo: the same doors{% if doors %} ({{ doors | length }}){% endif %} and windows at the same places, the same camera view.
